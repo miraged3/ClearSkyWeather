@@ -1,0 +1,74 @@
+using ClearSky.Weather.Infrastructure.Providers;
+using ClearSky.Weather.Infrastructure.Providers.QWeather;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace ClearSky.Weather.ViewModels;
+
+public partial class SettingsViewModel : ObservableObject
+{
+    private readonly IWeatherProviderSettingsService _settingsService;
+    private readonly QWeatherRuntimeSettings _runtimeDefaults;
+
+    public SettingsViewModel(IWeatherProviderSettingsService settingsService)
+    {
+        _settingsService = settingsService;
+        var settings = settingsService.Load();
+        _runtimeDefaults = settings.QWeather;
+        SelectedProviderIndex = string.Equals(settings.DefaultProviderId, "qweather", StringComparison.OrdinalIgnoreCase)
+            ? 1
+            : 0;
+        BaseAddress = settings.QWeather.BaseAddress;
+        ApiKey = settings.QWeather.ApiKey;
+    }
+
+    [ObservableProperty]
+    public partial int SelectedProviderIndex { get; set; }
+
+    [ObservableProperty]
+    public partial string BaseAddress { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string ApiKey { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string StatusMessage { get; set; } = string.Empty;
+
+    public bool IsQWeatherSelected => SelectedProviderIndex == 1;
+
+    partial void OnSelectedProviderIndexChanged(int value)
+    {
+        OnPropertyChanged(nameof(IsQWeatherSelected));
+        StatusMessage = string.Empty;
+    }
+
+    [RelayCommand]
+    private void Save()
+    {
+        var isQWeather = IsQWeatherSelected;
+        var normalizedAddress = BaseAddress.Trim();
+        if (isQWeather && !QWeatherHostNormalizer.TryNormalize(BaseAddress, out normalizedAddress))
+        {
+            StatusMessage = "请输入有效的服务地址。";
+            return;
+        }
+
+        if (isQWeather && string.IsNullOrWhiteSpace(ApiKey))
+        {
+            StatusMessage = "请输入访问密钥。";
+            return;
+        }
+
+        var qWeatherSettings = _runtimeDefaults with
+        {
+            Enabled = isQWeather,
+            BaseAddress = isQWeather ? normalizedAddress : BaseAddress.Trim(),
+            ApiKey = ApiKey.Trim(),
+        };
+        _settingsService.Save(new WeatherProviderSettings(
+            isQWeather ? "qweather" : "mock",
+            qWeatherSettings));
+        BaseAddress = qWeatherSettings.BaseAddress;
+        StatusMessage = "设置已保存。";
+    }
+}

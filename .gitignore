@@ -1,0 +1,20 @@
+bin/
+obj/
+.vs/
+.idea/
+*.user
+*.suo
+*.pfx
+*.snk
+*.pem
+*.key
+AppPackages/
+BundleArtifacts/
+Generated Files/
+TestResults/
+artifacts/
+*.db
+*.db-shm
+*.db-wal
+appsettings.Local.json
+

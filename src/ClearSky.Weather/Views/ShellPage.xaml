@@ -1,0 +1,22 @@
+<Page
+  x:Class="ClearSky.Weather.Views.ShellPage"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <NavigationView x:Name="RootNavigation" IsSettingsVisible="True"
+    IsBackButtonVisible="Collapsed" PaneDisplayMode="Auto"
+    ItemInvoked="OnItemInvoked">
+    <NavigationView.MenuItems>
+      <NavigationViewItem Content="天气" Tag="home">
+        <NavigationViewItem.Icon>
+          <SymbolIcon Symbol="Home" />
+        </NavigationViewItem.Icon>
+      </NavigationViewItem>
+      <NavigationViewItem Content="城市" Tag="cities">
+        <NavigationViewItem.Icon>
+          <SymbolIcon Symbol="Map" />
+        </NavigationViewItem.Icon>
+      </NavigationViewItem>
+    </NavigationView.MenuItems>
+    <Frame x:Name="ContentFrame" Navigated="OnContentFrameNavigated" />
+  </NavigationView>
+</Page>

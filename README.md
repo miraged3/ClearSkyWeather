@@ -1,0 +1,46 @@
+# 晴空天气（ClearSky Weather）
+
+原生 Windows 天气应用。当前仓库包含 WinUI 3、MVVM、SQLite、单项目 MSIX 和可替换天气供应商接口的首个可运行骨架。
+
+## 开发环境
+
+- Windows 10 1809 或更高版本，建议 Windows 11。
+- Visual Studio 2026，安装 **WinUI application development** 工作负载；或安装 .NET 10 SDK 与 WinUI 3 CLI 模板。
+- Windows 开发者模式。
+
+## 构建
+
+```powershell
+dotnet restore ClearSky.Weather.sln
+dotnet build ClearSky.Weather.sln -c Debug -p:Platform=x64
+dotnet test tests/ClearSky.Weather.Tests/ClearSky.Weather.Tests.csproj -c Debug
+```
+
+生成未签名 MSIX：
+
+```powershell
+dotnet build src/ClearSky.Weather/ClearSky.Weather.csproj `
+  -c Release `
+  -p:Platform=x64 `
+  -p:GenerateAppxPackageOnBuild=true
+```
+
+默认天气数据来自 `MockWeatherProvider`。和风天气适配器已经实现城市搜索、实时天气、24 小时预报、7 天预报和实时空气质量；真实凭据不得提交到仓库。
+
+运行应用后点击左下角“设置”，选择和风天气，填写专属 API Host 和 API Key 并保存。API Host 可以填写裸域名、`http://` 或 `https://` 地址，应用会统一规范为 HTTPS。设置会在下一次天气刷新时生效，无需重启应用。普通配置保存在应用本地设置中，API Key 保存在 Windows 凭据保险箱中。
+
+点击“城市”可以搜索城市并切换天气位置。用户选择过的城市会保存在本地，应用下次启动时自动恢复当前城市；城市搜索结果本身不会作为城市库批量保存。
+
+天气快照按城市和天气服务分别缓存在 SQLite 中，有效期为 10 分钟；空气质量使用独立缓存，有效期为 30 分钟。应用启动时会先显示本地快照；缓存过期后自动联网更新，更新失败时继续显示上次保存的数据。点击首页“刷新天气”会立即尝试获取最新数据。
+
+首页展示当前温度、体感温度、湿度、实时空气质量、未来 24 小时和未来 7 天天气，并根据天气状态与昼夜显示相应图标。空气质量包含当地 AQI、等级、首要污染物、健康建议、PM2.5、PM10 和数据来源。布局支持窄窗口、系统主题和 Windows 文字缩放。
+
+桌面客户端中的 API Key 无法做到绝对保密，生产发行前应在和风天气控制台设置最小权限与调用限制。详细约束见 [和风天气对接规范](docs/qweather-integration.md)。
+
+## 项目结构
+
+- `src/ClearSky.Weather`：WinUI 3、ViewModel 与 MSIX 清单。
+- `src/ClearSky.Weather.Core`：供应商无关领域模型与接口。
+- `src/ClearSky.Weather.Infrastructure`：SQLite、模拟数据及后续供应商适配器。
+- `tests/ClearSky.Weather.Tests`：核心与基础设施测试。
+- `docs`：技术设计和供应商对接文档。

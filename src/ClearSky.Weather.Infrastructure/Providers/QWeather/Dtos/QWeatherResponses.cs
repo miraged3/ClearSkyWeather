@@ -1,0 +1,198 @@
+using System.Text.Json.Serialization;
+
+namespace ClearSky.Weather.Infrastructure.Providers.QWeather.Dtos;
+
+internal sealed class QWeatherAirQualityResponse
+{
+    [JsonPropertyName("metadata")]
+    public QWeatherAirQualityMetadata Metadata { get; init; } = new();
+
+    [JsonPropertyName("indexes")]
+    public IReadOnlyList<QWeatherAirQualityIndex> Indexes { get; init; } = [];
+
+    [JsonPropertyName("pollutants")]
+    public IReadOnlyList<QWeatherAirPollutant> Pollutants { get; init; } = [];
+}
+
+internal sealed class QWeatherAirQualityMetadata
+{
+    [JsonPropertyName("attributions")]
+    public IReadOnlyList<string> Attributions { get; init; } = [];
+}
+
+internal sealed class QWeatherAirQualityIndex
+{
+    [JsonPropertyName("code")]
+    public string Code { get; init; } = string.Empty;
+
+    [JsonPropertyName("aqiDisplay")]
+    public string AqiDisplay { get; init; } = string.Empty;
+
+    [JsonPropertyName("category")]
+    public string Category { get; init; } = string.Empty;
+
+    [JsonPropertyName("primaryPollutant")]
+    public QWeatherPrimaryPollutant? PrimaryPollutant { get; init; }
+
+    [JsonPropertyName("health")]
+    public QWeatherAirQualityHealth? Health { get; init; }
+}
+
+internal sealed class QWeatherPrimaryPollutant
+{
+    [JsonPropertyName("name")]
+    public string Name { get; init; } = string.Empty;
+}
+
+internal sealed class QWeatherAirQualityHealth
+{
+    [JsonPropertyName("advice")]
+    public QWeatherAirQualityAdvice? Advice { get; init; }
+}
+
+internal sealed class QWeatherAirQualityAdvice
+{
+    [JsonPropertyName("generalPopulation")]
+    public string GeneralPopulation { get; init; } = string.Empty;
+}
+
+internal sealed class QWeatherAirPollutant
+{
+    [JsonPropertyName("code")]
+    public string Code { get; init; } = string.Empty;
+
+    [JsonPropertyName("name")]
+    public string Name { get; init; } = string.Empty;
+
+    [JsonPropertyName("concentration")]
+    public QWeatherPollutantConcentration? Concentration { get; init; }
+}
+
+internal sealed class QWeatherPollutantConcentration
+{
+    [JsonPropertyName("value")]
+    public double Value { get; init; }
+
+    [JsonPropertyName("unit")]
+    public string Unit { get; init; } = string.Empty;
+}
+
+internal sealed class QWeatherLocationResponse
+{
+    [JsonPropertyName("code")]
+    public string Code { get; init; } = string.Empty;
+
+    [JsonPropertyName("location")]
+    public IReadOnlyList<QWeatherLocation> Locations { get; init; } = [];
+}
+
+internal sealed class QWeatherLocation
+{
+    [JsonPropertyName("name")]
+    public string Name { get; init; } = string.Empty;
+
+    [JsonPropertyName("id")]
+    public string Id { get; init; } = string.Empty;
+
+    [JsonPropertyName("lat")]
+    public string Latitude { get; init; } = string.Empty;
+
+    [JsonPropertyName("lon")]
+    public string Longitude { get; init; } = string.Empty;
+
+    [JsonPropertyName("adm1")]
+    public string AdministrativeArea1 { get; init; } = string.Empty;
+
+    [JsonPropertyName("adm2")]
+    public string AdministrativeArea2 { get; init; } = string.Empty;
+
+    [JsonPropertyName("country")]
+    public string Country { get; init; } = string.Empty;
+
+    [JsonPropertyName("tz")]
+    public string TimeZoneId { get; init; } = string.Empty;
+}
+
+internal sealed class QWeatherNowResponse
+{
+    [JsonPropertyName("code")]
+    public string Code { get; init; } = string.Empty;
+
+    [JsonPropertyName("updateTime")]
+    public string UpdateTime { get; init; } = string.Empty;
+
+    [JsonPropertyName("now")]
+    public QWeatherNow? Now { get; init; }
+}
+
+internal sealed class QWeatherNow
+{
+    [JsonPropertyName("obsTime")]
+    public string ObservationTime { get; init; } = string.Empty;
+
+    [JsonPropertyName("temp")]
+    public string Temperature { get; init; } = string.Empty;
+
+    [JsonPropertyName("feelsLike")]
+    public string FeelsLike { get; init; } = string.Empty;
+
+    [JsonPropertyName("icon")]
+    public string Icon { get; init; } = string.Empty;
+
+    [JsonPropertyName("text")]
+    public string Text { get; init; } = string.Empty;
+
+    [JsonPropertyName("humidity")]
+    public string Humidity { get; init; } = string.Empty;
+}
+
+internal sealed class QWeatherHourlyResponse
+{
+    [JsonPropertyName("code")]
+    public string Code { get; init; } = string.Empty;
+
+    [JsonPropertyName("hourly")]
+    public IReadOnlyList<QWeatherHourly> Hourly { get; init; } = [];
+}
+
+internal sealed class QWeatherHourly
+{
+    [JsonPropertyName("fxTime")]
+    public string ForecastTime { get; init; } = string.Empty;
+
+    [JsonPropertyName("temp")]
+    public string Temperature { get; init; } = string.Empty;
+
+    [JsonPropertyName("icon")]
+    public string Icon { get; init; } = string.Empty;
+
+    [JsonPropertyName("text")]
+    public string Text { get; init; } = string.Empty;
+}
+
+internal sealed class QWeatherDailyResponse
+{
+    [JsonPropertyName("code")]
+    public string Code { get; init; } = string.Empty;
+
+    [JsonPropertyName("daily")]
+    public IReadOnlyList<QWeatherDaily> Daily { get; init; } = [];
+}
+
+internal sealed class QWeatherDaily
+{
+    [JsonPropertyName("fxDate")]
+    public string ForecastDate { get; init; } = string.Empty;
+
+    [JsonPropertyName("tempMax")]
+    public string MaximumTemperature { get; init; } = string.Empty;
+
+    [JsonPropertyName("tempMin")]
+    public string MinimumTemperature { get; init; } = string.Empty;
+
+    [JsonPropertyName("iconDay")]
+    public string DayIcon { get; init; } = string.Empty;
+
+    [JsonPropertyName("textDay")]
+    public string DayText { get; init; } = string.Empty;
+}

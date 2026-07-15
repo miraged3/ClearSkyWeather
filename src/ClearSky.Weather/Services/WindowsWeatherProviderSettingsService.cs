@@ -1,0 +1,86 @@
+using System.Runtime.InteropServices;
+using ClearSky.Weather.Infrastructure.Providers;
+using ClearSky.Weather.Infrastructure.Providers.QWeather;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Options;
+using Windows.Foundation.Collections;
+using Windows.Security.Credentials;
+using Windows.Storage;
+
+namespace ClearSky.Weather.Services;
+
+public sealed class WindowsWeatherProviderSettingsService(
+    IConfiguration configuration,
+    IOptions<QWeatherOptions> qWeatherOptions) : IWeatherProviderSettingsService
+{
+    private const string CredentialUserName = "qweather";
+    private const string ApiKeyResource = "ClearSky.Weather.QWeather.ApiKey";
+    private readonly ApplicationDataContainer _localSettings = ApplicationData.Current.LocalSettings;
+    private readonly PasswordVault _passwordVault = new();
+
+    public WeatherProviderSettings Load()
+    {
+        var defaults = qWeatherOptions.Value;
+        var values = _localSettings.Values;
+        return new WeatherProviderSettings(
+            GetString(values, "Weather.DefaultProvider", configuration["WeatherProviders:DefaultProvider"] ?? "mock"),
+            new QWeatherRuntimeSettings(
+                GetBoolean(values, "QWeather.Enabled", defaults.Enabled),
+                GetString(values, "QWeather.BaseAddress", defaults.BaseAddress),
+                ReadSecret(ApiKeyResource, defaults.ApiKey),
+                GetString(values, "QWeather.Language", defaults.Language),
+                defaults.RequestTimeout,
+                defaults.HourlyForecastHours,
+                defaults.DailyForecastDays));
+    }
+
+    public void Save(WeatherProviderSettings settings)
+    {
+        var values = _localSettings.Values;
+        values["Weather.DefaultProvider"] = settings.DefaultProviderId;
+        values["QWeather.Enabled"] = settings.QWeather.Enabled;
+        values["QWeather.BaseAddress"] = settings.QWeather.BaseAddress;
+        values["QWeather.Language"] = settings.QWeather.Language;
+        SaveSecret(ApiKeyResource, settings.QWeather.ApiKey);
+    }
+
+    private string ReadSecret(string resource, string fallback)
+    {
+        try
+        {
+            var credential = _passwordVault.Retrieve(resource, CredentialUserName);
+            credential.RetrievePassword();
+            return credential.Password;
+        }
+        catch (COMException)
+        {
+            return fallback;
+        }
+    }
+
+    private void SaveSecret(string resource, string secret)
+    {
+        RemoveSecret(resource);
+        if (!string.IsNullOrWhiteSpace(secret))
+        {
+            _passwordVault.Add(new PasswordCredential(resource, CredentialUserName, secret));
+        }
+    }
+
+    private void RemoveSecret(string resource)
+    {
+        try
+        {
+            _passwordVault.Remove(_passwordVault.Retrieve(resource, CredentialUserName));
+        }
+        catch (COMException)
+        {
+        }
+    }
+
+    private static string GetString(IPropertySet values, string key, string fallback) =>
+        values.TryGetValue(key, out var value) && value is string text ? text : fallback;
+
+    private static bool GetBoolean(IPropertySet values, string key, bool fallback) =>
+        values.TryGetValue(key, out var value) && value is bool result ? result : fallback;
+}

@@ -1,0 +1,49 @@
+<Page
+  x:Class="ClearSky.Weather.Views.SettingsPage"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+  <ScrollViewer>
+    <StackPanel MaxWidth="720" Padding="32" Spacing="24" HorizontalAlignment="Stretch">
+      <StackPanel Spacing="6">
+        <TextBlock Text="设置" Style="{StaticResource TitleTextBlockStyle}" />
+        <TextBlock Text="选择天气服务并填写所需信息。" Opacity="0.72" />
+      </StackPanel>
+
+      <StackPanel Spacing="8">
+        <TextBlock Text="天气服务" FontWeight="SemiBold" />
+        <ComboBox SelectedIndex="{x:Bind ViewModel.SelectedProviderIndex, Mode=TwoWay}"
+          HorizontalAlignment="Stretch">
+          <ComboBoxItem Content="示例天气" />
+          <ComboBoxItem Content="和风天气" />
+        </ComboBox>
+      </StackPanel>
+
+      <Border Padding="20" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+        CornerRadius="12">
+        <ContentControl IsEnabled="{x:Bind ViewModel.IsQWeatherSelected, Mode=OneWay}">
+        <StackPanel Spacing="16">
+          <TextBlock Text="和风天气" Style="{StaticResource SubtitleTextBlockStyle}" />
+
+          <StackPanel Spacing="8">
+            <TextBlock Text="服务地址" FontWeight="SemiBold" />
+            <TextBox Text="{x:Bind ViewModel.BaseAddress, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+              PlaceholderText="https://abc123.qweatherapi.com/" />
+          </StackPanel>
+
+          <StackPanel Spacing="8">
+            <TextBlock Text="访问密钥" FontWeight="SemiBold" />
+            <PasswordBox Password="{x:Bind ViewModel.ApiKey, Mode=TwoWay}"
+              PasswordRevealMode="Peek" PlaceholderText="输入访问密钥" />
+          </StackPanel>
+        </StackPanel>
+        </ContentControl>
+      </Border>
+
+      <StackPanel Orientation="Horizontal" Spacing="16">
+        <Button Content="保存设置" Command="{x:Bind ViewModel.SaveCommand}" Style="{StaticResource AccentButtonStyle}" />
+        <TextBlock Text="{x:Bind ViewModel.StatusMessage, Mode=OneWay}" VerticalAlignment="Center" />
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</Page>
