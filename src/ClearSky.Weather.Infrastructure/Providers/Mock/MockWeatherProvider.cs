@@ -18,7 +18,42 @@ public sealed class MockWeatherProvider : IWeatherProvider
 
     public WeatherCapabilities Capabilities => WeatherCapabilities.Current |
         WeatherCapabilities.HourlyForecast | WeatherCapabilities.DailyForecast |
-        WeatherCapabilities.LocationSearch | WeatherCapabilities.AirQuality;
+        WeatherCapabilities.LocationSearch | WeatherCapabilities.AirQuality |
+        WeatherCapabilities.Alerts;
+
+    public Task<WeatherAlertSet?> GetWeatherAlertsAsync(
+        WeatherQuery query,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var now = DateTimeOffset.Now;
+        IReadOnlyList<WeatherAlert> alerts = string.Equals(
+            query.Location.DisplayName, "上海", StringComparison.OrdinalIgnoreCase)
+            ?
+            [
+                new WeatherAlert(
+                    "mock-wind-alert",
+                    "大风蓝色预警",
+                    "大风",
+                    "示例气象台",
+                    now.AddMinutes(-30),
+                    now.AddMinutes(-30),
+                    now,
+                    now.AddHours(12),
+                    WeatherAlertSeverity.Minor,
+                    "blue",
+                    "预计未来数小时可能出现较强阵风，请注意出行安全。",
+                    null,
+                    "关好门窗，远离临时搭建物和高空悬挂物。",
+                    "alert",
+                    []),
+            ]
+            : [];
+        return Task.FromResult<WeatherAlertSet?>(new WeatherAlertSet(
+            now,
+            alerts,
+            ["示例预警数据，仅用于界面演示。"]));
+    }
 
     public Task<AirQuality?> GetAirQualityAsync(
         WeatherQuery query,

@@ -25,9 +25,41 @@ public sealed record AirQuality(
     string AttributionName,
     IReadOnlyList<string> AttributionUrls);
 
+public enum WeatherAlertSeverity
+{
+    Unknown,
+    Minor,
+    Moderate,
+    Severe,
+    Extreme,
+}
+
+public sealed record WeatherAlert(
+    string Id,
+    string Headline,
+    string EventName,
+    string? SenderName,
+    DateTimeOffset IssuedAt,
+    DateTimeOffset? EffectiveAt,
+    DateTimeOffset? OnsetAt,
+    DateTimeOffset? ExpiresAt,
+    WeatherAlertSeverity Severity,
+    string? ColorCode,
+    string Description,
+    string? Criteria,
+    string? Instruction,
+    string MessageType,
+    IReadOnlyList<string> Supersedes);
+
+public sealed record WeatherAlertSet(
+    DateTimeOffset FetchedAt,
+    IReadOnlyList<WeatherAlert> Alerts,
+    IReadOnlyList<string> Attributions);
+
 public sealed record WeatherSnapshot(string ProviderId, WeatherLocation Location, DateTimeOffset FetchedAt,
     CurrentWeather Current, IReadOnlyList<HourlyForecast> Hourly, IReadOnlyList<DailyForecast> Daily,
-    AirQuality? AirQuality = null);
+    AirQuality? AirQuality = null,
+    WeatherAlertSet? WeatherAlerts = null);
 
 public sealed record WeatherCacheEntry(WeatherSnapshot Snapshot, DateTimeOffset ExpiresAt);
 
@@ -43,6 +75,19 @@ public sealed record WeatherResult(
     WeatherSnapshot Snapshot,
     bool IsFromCache,
     bool IsStale,
-    AirQualityStatus AirQualityStatus = AirQualityStatus.NotSupported);
+    AirQualityStatus AirQualityStatus = AirQualityStatus.NotSupported,
+    WeatherAlertsStatus WeatherAlertsStatus = WeatherAlertsStatus.NotSupported);
 
 public sealed record AirQualityCacheEntry(AirQuality AirQuality, DateTimeOffset ExpiresAt);
+
+public enum WeatherAlertsStatus
+{
+    NotSupported,
+    Available,
+    Stale,
+    Unavailable,
+}
+
+public sealed record WeatherAlertsCacheEntry(
+    WeatherAlertSet WeatherAlerts,
+    DateTimeOffset ExpiresAt);

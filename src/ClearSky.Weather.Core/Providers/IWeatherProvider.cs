@@ -26,6 +26,9 @@ public interface IWeatherProvider
     WeatherCapabilities Capabilities { get; }
     Task<WeatherSnapshot> GetWeatherAsync(WeatherQuery query, CancellationToken cancellationToken);
     Task<AirQuality?> GetAirQualityAsync(WeatherQuery query, CancellationToken cancellationToken);
+    Task<WeatherAlertSet?> GetWeatherAlertsAsync(
+        WeatherQuery query,
+        CancellationToken cancellationToken);
     Task<IReadOnlyList<LocationSearchResult>> SearchLocationsAsync(
         string keyword,
         string language,
@@ -71,6 +74,20 @@ public interface IAirQualityStore
         WeatherLocation location,
         string providerId,
         AirQuality airQuality,
+        DateTimeOffset expiresAt,
+        CancellationToken cancellationToken = default);
+}
+
+public interface IWeatherAlertsStore
+{
+    Task<WeatherAlertsCacheEntry?> GetWeatherAlertsAsync(
+        WeatherLocation location,
+        string providerId,
+        CancellationToken cancellationToken = default);
+    Task SaveWeatherAlertsAsync(
+        WeatherLocation location,
+        string providerId,
+        WeatherAlertSet weatherAlerts,
         DateTimeOffset expiresAt,
         CancellationToken cancellationToken = default);
 }

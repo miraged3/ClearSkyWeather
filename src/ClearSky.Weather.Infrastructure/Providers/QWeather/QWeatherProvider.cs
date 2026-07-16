@@ -18,7 +18,47 @@ public sealed class QWeatherProvider(
 
     public WeatherCapabilities Capabilities => WeatherCapabilities.Current |
         WeatherCapabilities.HourlyForecast | WeatherCapabilities.DailyForecast |
-        WeatherCapabilities.LocationSearch | WeatherCapabilities.AirQuality;
+        WeatherCapabilities.LocationSearch | WeatherCapabilities.AirQuality |
+        WeatherCapabilities.Alerts;
+
+    public async Task<WeatherAlertSet?> GetWeatherAlertsAsync(
+        WeatherQuery query,
+        CancellationToken cancellationToken)
+    {
+        var settings = settingsService.Load().QWeather;
+        ValidateConfiguration(settings);
+        var client = httpClientFactory.CreateClient(HttpClientName);
+        client.Timeout = settings.RequestTimeout;
+
+        var baseAddress = NormalizeBaseAddress(settings.BaseAddress);
+        var latitude = query.Location.Latitude.ToString("0.##", CultureInfo.InvariantCulture);
+        var longitude = query.Location.Longitude.ToString("0.##", CultureInfo.InvariantCulture);
+        var language = string.IsNullOrWhiteSpace(query.Language) ? settings.Language : query.Language;
+        var response = await GetAsync<QWeatherAlertsResponse>(client,
+            new Uri(baseAddress,
+                $"weatheralert/v1/current/{latitude}/{longitude}?localTime=true&lang={Uri.EscapeDataString(language)}"),
+            settings,
+            cancellationToken);
+
+        var mappedAlerts = response.Alerts
+            .Where(item => !string.IsNullOrWhiteSpace(item.Id))
+            .Select(MapAlert)
+            .ToArray();
+        var supersededIds = mappedAlerts
+            .SelectMany(item => item.Supersedes)
+            .ToHashSet(StringComparer.Ordinal);
+        var activeAlerts = mappedAlerts
+            .Where(item => !supersededIds.Contains(item.Id))
+            .GroupBy(item => item.Id, StringComparer.Ordinal)
+            .Select(group => group.OrderByDescending(item => item.IssuedAt).First())
+            .OrderByDescending(item => item.Severity)
+            .ThenByDescending(item => item.IssuedAt)
+            .ToArray();
+        return new WeatherAlertSet(
+            DateTimeOffset.UtcNow,
+            activeAlerts,
+            response.Metadata.Attributions);
+    }
 
     public async Task<AirQuality?> GetAirQualityAsync(
         WeatherQuery query,
@@ -207,6 +247,32 @@ public sealed class QWeatherProvider(
         MapCondition(item.DayIcon),
         item.DayText);
 
+    private static WeatherAlert MapAlert(QWeatherAlert item) => new(
+        item.Id,
+        item.Headline,
+        item.EventType.Name,
+        item.SenderName,
+        ParseDateTimeOffset(item.IssuedTime, "alert.issuedTime"),
+        ParseNullableDateTimeOffset(item.EffectiveTime, "alert.effectiveTime"),
+        ParseNullableDateTimeOffset(item.OnsetTime, "alert.onsetTime"),
+        ParseNullableDateTimeOffset(item.ExpireTime, "alert.expireTime"),
+        MapAlertSeverity(item.Severity),
+        string.IsNullOrWhiteSpace(item.Color?.Code) ? null : item.Color.Code,
+        item.Description,
+        string.IsNullOrWhiteSpace(item.Criteria) ? null : item.Criteria,
+        string.IsNullOrWhiteSpace(item.Instruction) ? null : item.Instruction,
+        item.MessageType.Code,
+        item.MessageType.Supersedes);
+
+    private static WeatherAlertSeverity MapAlertSeverity(string severity) => severity.ToLowerInvariant() switch
+    {
+        "minor" => WeatherAlertSeverity.Minor,
+        "moderate" => WeatherAlertSeverity.Moderate,
+        "severe" => WeatherAlertSeverity.Severe,
+        "extreme" => WeatherAlertSeverity.Extreme,
+        _ => WeatherAlertSeverity.Unknown,
+    };
+
     private static WeatherCondition MapCondition(string icon) => icon switch
     {
         "100" or "150" => WeatherCondition.Clear,
@@ -235,6 +301,9 @@ public sealed class QWeatherProvider(
         DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var result)
             ? result
             : throw new QWeatherException($"和风天气字段 {fieldName} 不是有效时间。");
+
+    private static DateTimeOffset? ParseNullableDateTimeOffset(string? value, string fieldName) =>
+        string.IsNullOrWhiteSpace(value) ? null : ParseDateTimeOffset(value, fieldName);
 
     private static DateOnly ParseDateOnly(string value, string fieldName) =>
         DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var result)

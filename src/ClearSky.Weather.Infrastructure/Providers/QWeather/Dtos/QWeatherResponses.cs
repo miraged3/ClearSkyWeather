@@ -2,6 +2,90 @@ using System.Text.Json.Serialization;
 
 namespace ClearSky.Weather.Infrastructure.Providers.QWeather.Dtos;
 
+internal sealed class QWeatherAlertsResponse
+{
+    [JsonPropertyName("metadata")]
+    public QWeatherAlertsMetadata Metadata { get; init; } = new();
+
+    [JsonPropertyName("alerts")]
+    public IReadOnlyList<QWeatherAlert> Alerts { get; init; } = [];
+}
+
+internal sealed class QWeatherAlertsMetadata
+{
+    [JsonPropertyName("zeroResult")]
+    public bool ZeroResult { get; init; }
+
+    [JsonPropertyName("attributions")]
+    public IReadOnlyList<string> Attributions { get; init; } = [];
+}
+
+internal sealed class QWeatherAlert
+{
+    [JsonPropertyName("id")]
+    public string Id { get; init; } = string.Empty;
+
+    [JsonPropertyName("senderName")]
+    public string? SenderName { get; init; }
+
+    [JsonPropertyName("issuedTime")]
+    public string IssuedTime { get; init; } = string.Empty;
+
+    [JsonPropertyName("messageType")]
+    public QWeatherAlertMessageType MessageType { get; init; } = new();
+
+    [JsonPropertyName("eventType")]
+    public QWeatherAlertEventType EventType { get; init; } = new();
+
+    [JsonPropertyName("severity")]
+    public string Severity { get; init; } = string.Empty;
+
+    [JsonPropertyName("color")]
+    public QWeatherAlertColor? Color { get; init; }
+
+    [JsonPropertyName("effectiveTime")]
+    public string? EffectiveTime { get; init; }
+
+    [JsonPropertyName("onsetTime")]
+    public string? OnsetTime { get; init; }
+
+    [JsonPropertyName("expireTime")]
+    public string? ExpireTime { get; init; }
+
+    [JsonPropertyName("headline")]
+    public string Headline { get; init; } = string.Empty;
+
+    [JsonPropertyName("description")]
+    public string Description { get; init; } = string.Empty;
+
+    [JsonPropertyName("criteria")]
+    public string? Criteria { get; init; }
+
+    [JsonPropertyName("instruction")]
+    public string? Instruction { get; init; }
+}
+
+internal sealed class QWeatherAlertMessageType
+{
+    [JsonPropertyName("code")]
+    public string Code { get; init; } = string.Empty;
+
+    [JsonPropertyName("supersedes")]
+    public IReadOnlyList<string> Supersedes { get; init; } = [];
+}
+
+internal sealed class QWeatherAlertEventType
+{
+    [JsonPropertyName("name")]
+    public string Name { get; init; } = string.Empty;
+}
+
+internal sealed class QWeatherAlertColor
+{
+    [JsonPropertyName("code")]
+    public string Code { get; init; } = string.Empty;
+}
+
 internal sealed class QWeatherAirQualityResponse
 {
     [JsonPropertyName("metadata")]

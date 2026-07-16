@@ -23,6 +23,8 @@ public static class DependencyInjection
             serviceProvider.GetRequiredService<WeatherDatabase>());
         services.AddSingleton<IAirQualityStore>(serviceProvider =>
             serviceProvider.GetRequiredService<WeatherDatabase>());
+        services.AddSingleton<IWeatherAlertsStore>(serviceProvider =>
+            serviceProvider.GetRequiredService<WeatherDatabase>());
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IWeatherProvider, MockWeatherProvider>();
         services.Configure<QWeatherOptions>(configuration.GetSection(QWeatherOptions.SectionName));
@@ -41,6 +43,7 @@ public static class DependencyInjection
             serviceProvider.GetRequiredService<IWeatherProviderSettingsService>(),
             serviceProvider.GetRequiredService<IWeatherSnapshotStore>(),
             serviceProvider.GetRequiredService<IAirQualityStore>(),
+            serviceProvider.GetRequiredService<IWeatherAlertsStore>(),
             serviceProvider.GetRequiredService<TimeProvider>()));
         return services;
     }

@@ -21,4 +21,12 @@ public sealed partial class HomePage : Page
         Loaded -= OnLoaded;
         await ViewModel.LoadAsync();
     }
+
+    private void OnWeatherAlertClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is WeatherAlertItem item)
+        {
+            Frame.Navigate(typeof(AlertDetailPage), item);
+        }
+    }
 }

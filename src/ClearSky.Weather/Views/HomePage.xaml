@@ -42,6 +42,54 @@
             AutomationProperties.Name="刷新天气" />
         </Grid>
 
+        <Border Visibility="{x:Bind ViewModel.WeatherAlertsVisibility, Mode=OneWay}"
+          Padding="18" Background="{ThemeResource SystemFillColorCautionBackgroundBrush}"
+          BorderBrush="{ThemeResource SystemFillColorCautionBrush}" BorderThickness="1"
+          CornerRadius="14">
+          <StackPanel Spacing="12">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <FontIcon Glyph="&#xE7BA;" FontSize="22" />
+              <TextBlock Text="天气预警" Style="{StaticResource SubtitleTextBlockStyle}"
+                VerticalAlignment="Center" />
+            </StackPanel>
+            <ListView ItemsSource="{x:Bind ViewModel.WeatherAlerts}"
+              IsItemClickEnabled="True" ItemClick="OnWeatherAlertClick" SelectionMode="None">
+              <ListView.ItemTemplate>
+                <DataTemplate x:DataType="local:WeatherAlertItem">
+                  <Grid Padding="8" ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Spacing="4">
+                      <TextBlock Text="{x:Bind Headline}" FontWeight="SemiBold"
+                        TextWrapping="Wrap" />
+                      <TextBlock Text="{x:Bind SeverityAndType}" />
+                      <TextBlock Text="{x:Bind IssuedAt}" Opacity="0.68" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Text="查看详情" VerticalAlignment="Center" />
+                  </Grid>
+                </DataTemplate>
+              </ListView.ItemTemplate>
+            </ListView>
+            <TextBlock Text="{x:Bind ViewModel.WeatherAlertsMessage, Mode=OneWay}"
+              TextWrapping="Wrap" />
+            <ItemsControl ItemsSource="{x:Bind ViewModel.WeatherAlertAttributions}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="local:WeatherAlertAttributionItem">
+                  <Grid>
+                    <TextBlock Text="{x:Bind Text}" Visibility="{x:Bind TextVisibility}"
+                      TextWrapping="Wrap" />
+                    <HyperlinkButton Content="{x:Bind Text}" NavigateUri="{x:Bind Uri}"
+                      Visibility="{x:Bind LinkVisibility}"
+                      Padding="0" HorizontalAlignment="Left" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+
         <Border x:Name="CurrentWeatherCard" Padding="20"
           Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" CornerRadius="18">
           <StackPanel Spacing="20">
@@ -148,8 +196,13 @@
             <ItemsControl ItemsSource="{x:Bind ViewModel.AirQualityAttributions}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="local:AirQualityAttributionItem">
-                  <HyperlinkButton Content="{x:Bind Text}" NavigateUri="{x:Bind Uri}"
-                    Padding="0" HorizontalAlignment="Left" />
+                  <Grid>
+                    <TextBlock Text="{x:Bind Text}" Visibility="{x:Bind TextVisibility}"
+                      TextWrapping="Wrap" />
+                    <HyperlinkButton Content="{x:Bind Text}" NavigateUri="{x:Bind Uri}"
+                      Visibility="{x:Bind LinkVisibility}"
+                      Padding="0" HorizontalAlignment="Left" />
+                  </Grid>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>

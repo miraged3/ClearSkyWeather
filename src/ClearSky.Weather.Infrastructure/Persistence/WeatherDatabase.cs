@@ -9,9 +9,11 @@ namespace ClearSky.Weather.Infrastructure.Persistence;
 public sealed class WeatherDatabase(string databasePath) :
     IWeatherLocationStore,
     IWeatherSnapshotStore,
-    IAirQualityStore
+    IAirQualityStore,
+    IWeatherAlertsStore
 {
     private const int WeatherModelVersion = 1;
+    private const int AirQualityModelVersion = 2;
     private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web);
 
     private readonly string _connectionString = new SqliteConnectionStringBuilder
@@ -64,6 +66,16 @@ public sealed class WeatherDatabase(string databasePath) :
             );
 
             CREATE TABLE IF NOT EXISTS air_quality_snapshots (
+                city_key TEXT NOT NULL,
+                provider_id TEXT NOT NULL,
+                fetched_at TEXT NOT NULL,
+                expires_at TEXT NOT NULL,
+                model_version INTEGER NOT NULL,
+                payload_json TEXT NOT NULL,
+                PRIMARY KEY (city_key, provider_id)
+            );
+
+            CREATE TABLE IF NOT EXISTS weather_alert_snapshots (
                 city_key TEXT NOT NULL,
                 provider_id TEXT NOT NULL,
                 fetched_at TEXT NOT NULL,
@@ -261,7 +273,7 @@ public sealed class WeatherDatabase(string databasePath) :
             """;
         command.Parameters.AddWithValue("$cityKey", BuildCityKey(location));
         command.Parameters.AddWithValue("$providerId", providerId);
-        command.Parameters.AddWithValue("$modelVersion", WeatherModelVersion);
+        command.Parameters.AddWithValue("$modelVersion", AirQualityModelVersion);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         if (!await reader.ReadAsync(cancellationToken))
         {
@@ -308,8 +320,77 @@ public sealed class WeatherDatabase(string databasePath) :
         command.Parameters.AddWithValue("$providerId", providerId);
         command.Parameters.AddWithValue("$fetchedAt", airQuality.FetchedAt.ToString("O"));
         command.Parameters.AddWithValue("$expiresAt", expiresAt.ToString("O"));
-        command.Parameters.AddWithValue("$modelVersion", WeatherModelVersion);
+        command.Parameters.AddWithValue("$modelVersion", AirQualityModelVersion);
         command.Parameters.AddWithValue("$payloadJson", JsonSerializer.Serialize(airQuality, SerializerOptions));
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    public async Task<WeatherAlertsCacheEntry?> GetWeatherAlertsAsync(
+        WeatherLocation location,
+        string providerId,
+        CancellationToken cancellationToken = default)
+    {
+        await using var connection = await OpenConnectionAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT payload_json, expires_at
+            FROM weather_alert_snapshots
+            WHERE city_key = $cityKey AND provider_id = $providerId AND model_version = $modelVersion
+            LIMIT 1;
+            """;
+        command.Parameters.AddWithValue("$cityKey", BuildCityKey(location));
+        command.Parameters.AddWithValue("$providerId", providerId);
+        command.Parameters.AddWithValue("$modelVersion", WeatherModelVersion);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        if (!await reader.ReadAsync(cancellationToken))
+        {
+            return null;
+        }
+
+        try
+        {
+            var alerts = JsonSerializer.Deserialize<WeatherAlertSet>(
+                reader.GetString(0), SerializerOptions);
+            var expiresAt = DateTimeOffset.Parse(
+                reader.GetString(1), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
+            return alerts is null ? null : new WeatherAlertsCacheEntry(alerts, expiresAt);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
+    }
+
+    public async Task SaveWeatherAlertsAsync(
+        WeatherLocation location,
+        string providerId,
+        WeatherAlertSet weatherAlerts,
+        DateTimeOffset expiresAt,
+        CancellationToken cancellationToken = default)
+    {
+        await using var connection = await OpenConnectionAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO weather_alert_snapshots (
+                city_key, provider_id, fetched_at, expires_at, model_version, payload_json)
+            VALUES ($cityKey, $providerId, $fetchedAt, $expiresAt, $modelVersion, $payloadJson)
+            ON CONFLICT(city_key, provider_id) DO UPDATE SET
+                fetched_at = excluded.fetched_at,
+                expires_at = excluded.expires_at,
+                model_version = excluded.model_version,
+                payload_json = excluded.payload_json;
+            """;
+        command.Parameters.AddWithValue("$cityKey", BuildCityKey(location));
+        command.Parameters.AddWithValue("$providerId", providerId);
+        command.Parameters.AddWithValue("$fetchedAt", weatherAlerts.FetchedAt.ToString("O"));
+        command.Parameters.AddWithValue("$expiresAt", expiresAt.ToString("O"));
+        command.Parameters.AddWithValue("$modelVersion", WeatherModelVersion);
+        command.Parameters.AddWithValue(
+            "$payloadJson", JsonSerializer.Serialize(weatherAlerts, SerializerOptions));
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 

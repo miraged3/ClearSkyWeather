@@ -8,10 +8,12 @@ public sealed class WeatherFacade(
     IWeatherProviderSettingsService settingsService,
     IWeatherSnapshotStore snapshotStore,
     IAirQualityStore airQualityStore,
+    IWeatherAlertsStore weatherAlertsStore,
     TimeProvider timeProvider) : IWeatherFacade
 {
     private static readonly TimeSpan WeatherCacheDuration = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan AirQualityCacheDuration = TimeSpan.FromMinutes(30);
+    private static readonly TimeSpan WeatherAlertsCacheDuration = TimeSpan.FromMinutes(10);
 
     public async Task<WeatherCacheEntry?> GetCachedWeatherAsync(
         WeatherQuery query,
@@ -30,9 +32,17 @@ public sealed class WeatherFacade(
             var airQuality = provider.Capabilities.HasFlag(WeatherCapabilities.AirQuality)
                 ? await TryGetCachedAirQualityAsync(query.Location, provider.ProviderId, cancellationToken)
                 : null;
+            var weatherAlerts = provider.Capabilities.HasFlag(WeatherCapabilities.Alerts)
+                ? await TryGetCachedWeatherAlertsAsync(
+                    query.Location, provider.ProviderId, cancellationToken)
+                : null;
             return weather with
             {
-                Snapshot = weather.Snapshot with { AirQuality = airQuality?.AirQuality },
+                Snapshot = weather.Snapshot with
+                {
+                    AirQuality = airQuality?.AirQuality,
+                    WeatherAlerts = weatherAlerts?.WeatherAlerts,
+                },
             };
         }
         catch (OperationCanceledException)
@@ -58,7 +68,7 @@ public sealed class WeatherFacade(
         var isStale = false;
         if (!query.ForceRefresh && cached is not null && cached.ExpiresAt > now)
         {
-            snapshot = cached.Snapshot with { AirQuality = null };
+            snapshot = cached.Snapshot with { AirQuality = null, WeatherAlerts = null };
             isFromCache = true;
         }
         else
@@ -69,7 +79,7 @@ public sealed class WeatherFacade(
                 try
                 {
                     await snapshotStore.SaveAsync(
-                        snapshot with { AirQuality = null },
+                        snapshot with { AirQuality = null, WeatherAlerts = null },
                         now.Add(WeatherCacheDuration),
                         cancellationToken);
                 }
@@ -88,19 +98,23 @@ public sealed class WeatherFacade(
             }
             catch (Exception) when (cached is not null)
             {
-                snapshot = cached.Snapshot with { AirQuality = null };
+                snapshot = cached.Snapshot with { AirQuality = null, WeatherAlerts = null };
                 isFromCache = true;
                 isStale = true;
             }
         }
 
-        var (airQuality, airQualityStatus) = await ResolveAirQualityAsync(
-            provider, query, now, cancellationToken);
+        var airQualityTask = ResolveAirQualityAsync(provider, query, now, cancellationToken);
+        var weatherAlertsTask = ResolveWeatherAlertsAsync(provider, query, now, cancellationToken);
+        await Task.WhenAll(airQualityTask, weatherAlertsTask);
+        var (airQuality, airQualityStatus) = await airQualityTask;
+        var (weatherAlerts, weatherAlertsStatus) = await weatherAlertsTask;
         return new WeatherResult(
-            snapshot with { AirQuality = airQuality },
+            snapshot with { AirQuality = airQuality, WeatherAlerts = weatherAlerts },
             isFromCache,
             isStale,
-            airQualityStatus);
+            airQualityStatus,
+            weatherAlertsStatus);
     }
 
     public Task<IReadOnlyList<LocationSearchResult>> SearchLocationsAsync(
@@ -185,6 +199,87 @@ public sealed class WeatherFacade(
         try
         {
             return await airQualityStore.GetAirQualityAsync(location, providerId, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    private async Task<(WeatherAlertSet? WeatherAlerts, WeatherAlertsStatus Status)>
+        ResolveWeatherAlertsAsync(
+            IWeatherProvider provider,
+            WeatherQuery query,
+            DateTimeOffset now,
+            CancellationToken cancellationToken)
+    {
+        if (!provider.Capabilities.HasFlag(WeatherCapabilities.Alerts))
+        {
+            return (null, WeatherAlertsStatus.NotSupported);
+        }
+
+        var cached = await TryGetCachedWeatherAlertsAsync(
+            query.Location, provider.ProviderId, cancellationToken);
+        if (!query.ForceRefresh && cached is not null && cached.ExpiresAt > now)
+        {
+            return (cached.WeatherAlerts, WeatherAlertsStatus.Available);
+        }
+
+        try
+        {
+            var weatherAlerts = await provider.GetWeatherAlertsAsync(query, cancellationToken);
+            if (weatherAlerts is null)
+            {
+                return cached is null
+                    ? (null, WeatherAlertsStatus.Unavailable)
+                    : (cached.WeatherAlerts, WeatherAlertsStatus.Stale);
+            }
+
+            try
+            {
+                await weatherAlertsStore.SaveWeatherAlertsAsync(
+                    query.Location,
+                    provider.ProviderId,
+                    weatherAlerts,
+                    now.Add(WeatherAlertsCacheDuration),
+                    cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception)
+            {
+                // Weather alerts remain usable even if their local cache cannot be updated.
+            }
+
+            return (weatherAlerts, WeatherAlertsStatus.Available);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            return cached is null
+                ? (null, WeatherAlertsStatus.Unavailable)
+                : (cached.WeatherAlerts, WeatherAlertsStatus.Stale);
+        }
+    }
+
+    private async Task<WeatherAlertsCacheEntry?> TryGetCachedWeatherAlertsAsync(
+        WeatherLocation location,
+        string providerId,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await weatherAlertsStore.GetWeatherAlertsAsync(
+                location, providerId, cancellationToken);
         }
         catch (OperationCanceledException)
         {

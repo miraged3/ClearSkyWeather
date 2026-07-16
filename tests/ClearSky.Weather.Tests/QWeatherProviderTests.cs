@@ -111,6 +111,37 @@ public sealed class QWeatherProviderTests
         Assert.IsTrue(handler.AllRequestsAuthenticated);
     }
 
+    [TestMethod]
+    public async Task GetWeatherAlertsAsyncMapsAndRemovesSupersededAlerts()
+    {
+        var handler = new QWeatherStubHandler();
+        var provider = new QWeatherProvider(
+            new StubHttpClientFactory(handler),
+            new StubSettingsService(new WeatherProviderSettings(
+                "qweather",
+                new QWeatherRuntimeSettings(
+                    true,
+                    "https://example.qweatherapi.com/",
+                    "test-key",
+                    "zh",
+                    TimeSpan.FromSeconds(10),
+                    "24h",
+                    "7d"))));
+        var location = new WeatherLocation("上海", 31.23, 121.47, "Asia/Shanghai");
+
+        var result = await provider.GetWeatherAlertsAsync(
+            new WeatherQuery(location), CancellationToken.None);
+
+        Assert.IsNotNull(result);
+        Assert.HasCount(1, result.Alerts);
+        Assert.AreEqual("alert-new", result.Alerts[0].Id);
+        Assert.AreEqual(WeatherAlertSeverity.Minor, result.Alerts[0].Severity);
+        Assert.AreEqual("update", result.Alerts[0].MessageType);
+        Assert.AreEqual("alert-old", result.Alerts[0].Supersedes[0]);
+        Assert.HasCount(2, result.Attributions);
+        Assert.IsTrue(handler.AllRequestsAuthenticated);
+    }
+
     private sealed class StubHttpClientFactory(HttpMessageHandler handler) : IHttpClientFactory
     {
         public HttpClient CreateClient(string name) => new(handler, disposeHandler: false);
@@ -151,6 +182,7 @@ public sealed class QWeatherProviderTests
                 "/v7/weather/7d" => DailyJson,
                 "/geo/v2/city/lookup" => LocationJson,
                 "/airquality/v1/current/31.23/121.47" => AirQualityJson,
+                "/weatheralert/v1/current/31.23/121.47" => WeatherAlertsJson,
                 _ => throw new InvalidOperationException($"Unexpected QWeather path: {path}"),
             };
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
@@ -244,6 +276,52 @@ public sealed class QWeatherProviderTests
                   "code": "pm10",
                   "name": "PM10",
                   "concentration": { "value": 36.0, "unit": "μg/m3" }
+                }
+              ]
+            }
+            """;
+
+        private const string WeatherAlertsJson = """
+            {
+              "metadata": {
+                "zeroResult": false,
+                "attributions": [
+                  "https://developer.qweather.com/attribution.html",
+                  "请以官方发布为准。"
+                ]
+              },
+              "alerts": [
+                {
+                  "id": "alert-old",
+                  "senderName": "上海中心气象台",
+                  "issuedTime": "2026-07-16T09:00+08:00",
+                  "messageType": { "code": "alert", "supersedes": [] },
+                  "eventType": { "name": "大风", "code": "1006" },
+                  "severity": "minor",
+                  "color": { "code": "blue" },
+                  "effectiveTime": "2026-07-16T09:00+08:00",
+                  "onsetTime": "2026-07-16T10:00+08:00",
+                  "expireTime": "2026-07-16T20:00+08:00",
+                  "headline": "大风蓝色预警",
+                  "description": "预计出现较强阵风。",
+                  "criteria": "阵风达到预警标准。",
+                  "instruction": "注意出行安全。"
+                },
+                {
+                  "id": "alert-new",
+                  "senderName": "上海中心气象台",
+                  "issuedTime": "2026-07-16T10:00+08:00",
+                  "messageType": { "code": "update", "supersedes": ["alert-old"] },
+                  "eventType": { "name": "大风", "code": "1006" },
+                  "severity": "minor",
+                  "color": { "code": "blue" },
+                  "effectiveTime": "2026-07-16T10:00+08:00",
+                  "onsetTime": "2026-07-16T11:00+08:00",
+                  "expireTime": "2026-07-16T22:00+08:00",
+                  "headline": "更新大风蓝色预警",
+                  "description": "大风预警信息已更新。",
+                  "criteria": "阵风达到预警标准。",
+                  "instruction": "关好门窗，注意出行安全。"
                 }
               ]
             }

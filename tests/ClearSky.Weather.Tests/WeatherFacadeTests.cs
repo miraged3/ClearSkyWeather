@@ -22,6 +22,7 @@ public sealed class WeatherFacadeTests
             settingsService,
             new StubSnapshotStore(),
             new StubAirQualityStore(),
+            new StubWeatherAlertsStore(),
             TimeProvider.System);
         var query = new WeatherQuery(new WeatherLocation("上海", 31.23, 121.47, "Asia/Shanghai"));
 
@@ -48,6 +49,7 @@ public sealed class WeatherFacadeTests
             new MutableSettingsService(CreateSettings("mock")),
             store,
             new StubAirQualityStore(),
+            new StubWeatherAlertsStore(),
             TimeProvider.System);
 
         var result = await facade.GetWeatherAsync(new WeatherQuery(location), CancellationToken.None);
@@ -74,6 +76,7 @@ public sealed class WeatherFacadeTests
             new MutableSettingsService(CreateSettings("mock")),
             store,
             new StubAirQualityStore(),
+            new StubWeatherAlertsStore(),
             TimeProvider.System);
 
         var result = await facade.GetWeatherAsync(new WeatherQuery(location), CancellationToken.None);
@@ -98,6 +101,7 @@ public sealed class WeatherFacadeTests
             new MutableSettingsService(CreateSettings("mock")),
             new StubSnapshotStore(),
             new StubAirQualityStore(),
+            new StubWeatherAlertsStore(),
             TimeProvider.System);
 
         var result = await facade.GetWeatherAsync(new WeatherQuery(location), CancellationToken.None);
@@ -106,6 +110,31 @@ public sealed class WeatherFacadeTests
         Assert.IsNull(result.Snapshot.AirQuality);
         Assert.AreEqual(AirQualityStatus.Unavailable, result.AirQualityStatus);
         Assert.AreEqual(1, provider.AirQualityRequestCount);
+    }
+
+    [TestMethod]
+    public async Task WeatherAlertsFailureDoesNotHideWeather()
+    {
+        var provider = new StubProvider("mock")
+        {
+            SupportsWeatherAlerts = true,
+            ShouldFailWeatherAlerts = true,
+        };
+        var location = new WeatherLocation("上海", 31.23, 121.47, "Asia/Shanghai");
+        var facade = new WeatherFacade(
+            new WeatherProviderRegistry([provider]),
+            new MutableSettingsService(CreateSettings("mock")),
+            new StubSnapshotStore(),
+            new StubAirQualityStore(),
+            new StubWeatherAlertsStore(),
+            TimeProvider.System);
+
+        var result = await facade.GetWeatherAsync(new WeatherQuery(location), CancellationToken.None);
+
+        Assert.AreEqual(20, result.Snapshot.Current.TemperatureCelsius);
+        Assert.IsNull(result.Snapshot.WeatherAlerts);
+        Assert.AreEqual(WeatherAlertsStatus.Unavailable, result.WeatherAlertsStatus);
+        Assert.AreEqual(1, provider.WeatherAlertsRequestCount);
     }
 
     private static WeatherProviderSettings CreateSettings(string providerId) => new(
@@ -137,16 +166,23 @@ public sealed class WeatherFacadeTests
 
         public int AirQualityRequestCount { get; private set; }
 
+        public int WeatherAlertsRequestCount { get; private set; }
+
         public bool ShouldFail { get; init; }
 
         public bool SupportsAirQuality { get; init; }
 
         public bool ShouldFailAirQuality { get; init; }
 
+        public bool SupportsWeatherAlerts { get; init; }
+
+        public bool ShouldFailWeatherAlerts { get; init; }
+
         public string ProviderId => providerId;
 
         public WeatherCapabilities Capabilities => WeatherCapabilities.Current |
-            (SupportsAirQuality ? WeatherCapabilities.AirQuality : WeatherCapabilities.None);
+            (SupportsAirQuality ? WeatherCapabilities.AirQuality : WeatherCapabilities.None) |
+            (SupportsWeatherAlerts ? WeatherCapabilities.Alerts : WeatherCapabilities.None);
 
         public Task<WeatherSnapshot> GetWeatherAsync(WeatherQuery query, CancellationToken cancellationToken)
         {
@@ -171,6 +207,19 @@ public sealed class WeatherFacadeTests
                     "适合户外活动。",
                     [],
                     "测试数据",
+                    []));
+        }
+
+        public Task<WeatherAlertSet?> GetWeatherAlertsAsync(
+            WeatherQuery query,
+            CancellationToken cancellationToken)
+        {
+            WeatherAlertsRequestCount++;
+            return ShouldFailWeatherAlerts
+                ? Task.FromException<WeatherAlertSet?>(new HttpRequestException("offline"))
+                : Task.FromResult<WeatherAlertSet?>(new WeatherAlertSet(
+                    DateTimeOffset.UtcNow,
+                    [],
                     []));
         }
 
@@ -209,6 +258,23 @@ public sealed class WeatherFacadeTests
             WeatherLocation location,
             string providerId,
             AirQuality airQuality,
+            DateTimeOffset expiresAt,
+            CancellationToken cancellationToken = default) => Task.CompletedTask;
+    }
+
+    private sealed class StubWeatherAlertsStore : IWeatherAlertsStore
+    {
+        public WeatherAlertsCacheEntry? Entry { get; init; }
+
+        public Task<WeatherAlertsCacheEntry?> GetWeatherAlertsAsync(
+            WeatherLocation location,
+            string providerId,
+            CancellationToken cancellationToken = default) => Task.FromResult(Entry);
+
+        public Task SaveWeatherAlertsAsync(
+            WeatherLocation location,
+            string providerId,
+            WeatherAlertSet weatherAlerts,
             DateTimeOffset expiresAt,
             CancellationToken cancellationToken = default) => Task.CompletedTask;
     }

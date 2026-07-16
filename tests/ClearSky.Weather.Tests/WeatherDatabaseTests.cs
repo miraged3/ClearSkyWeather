@@ -2,6 +2,7 @@ using ClearSky.Weather.Core.Models;
 using ClearSky.Weather.Infrastructure.Persistence;
 using Microsoft.Data.Sqlite;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System.Globalization;
 
 namespace ClearSky.Weather.Tests;
 
@@ -112,6 +113,110 @@ public sealed class WeatherDatabaseTests
             Assert.AreEqual("42", cached.AirQuality.Aqi);
             Assert.HasCount(1, cached.AirQuality.Pollutants);
             Assert.IsNull(otherProvider);
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            if (File.Exists(databasePath))
+            {
+                File.Delete(databasePath);
+            }
+        }
+    }
+
+    [TestMethod]
+    public async Task WeatherAlertsUseAnIndependentCache()
+    {
+        var databasePath = Path.Combine(Path.GetTempPath(), $"clearsky-{Guid.NewGuid():N}.db");
+        try
+        {
+            var database = new WeatherDatabase(databasePath);
+            await database.InitializeAsync();
+            var location = new WeatherLocation("上海", 31.23, 121.47, "Asia/Shanghai");
+            var now = DateTimeOffset.UtcNow;
+            var alerts = new WeatherAlertSet(
+                now,
+                [
+                    new WeatherAlert(
+                        "alert-1",
+                        "大风蓝色预警",
+                        "大风",
+                        "上海中心气象台",
+                        now,
+                        now,
+                        now,
+                        now.AddHours(12),
+                        WeatherAlertSeverity.Minor,
+                        "blue",
+                        "预计出现较强阵风。",
+                        null,
+                        "注意出行安全。",
+                        "alert",
+                        []),
+                ],
+                ["https://developer.qweather.com/attribution.html"]);
+
+            await database.SaveWeatherAlertsAsync(
+                location, "qweather", alerts, now.AddMinutes(10));
+
+            var cached = await database.GetWeatherAlertsAsync(location, "qweather");
+            var otherProvider = await database.GetWeatherAlertsAsync(location, "mock");
+            Assert.IsNotNull(cached);
+            Assert.HasCount(1, cached.WeatherAlerts.Alerts);
+            Assert.AreEqual("alert-1", cached.WeatherAlerts.Alerts[0].Id);
+            Assert.IsNull(otherProvider);
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            if (File.Exists(databasePath))
+            {
+                File.Delete(databasePath);
+            }
+        }
+    }
+
+    [TestMethod]
+    public async Task LegacyAirQualityCacheIsIgnoredAfterModelUpgrade()
+    {
+        var databasePath = Path.Combine(Path.GetTempPath(), $"clearsky-{Guid.NewGuid():N}.db");
+        try
+        {
+            var database = new WeatherDatabase(databasePath);
+            await database.InitializeAsync();
+            await using (var connection = new SqliteConnection($"Data Source={databasePath}"))
+            {
+                await connection.OpenAsync();
+                await using var command = connection.CreateCommand();
+                command.CommandText = """
+                    INSERT INTO air_quality_snapshots (
+                        city_key, provider_id, fetched_at, expires_at, model_version, payload_json)
+                    VALUES ($cityKey, 'qweather', $now, $expiresAt, 1, $payloadJson);
+                    """;
+                command.Parameters.AddWithValue("$cityKey", "31.230000,121.470000");
+                command.Parameters.AddWithValue(
+                    "$now", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
+                command.Parameters.AddWithValue(
+                    "$expiresAt",
+                    DateTimeOffset.UtcNow.AddMinutes(30).ToString("O", CultureInfo.InvariantCulture));
+                command.Parameters.AddWithValue("$payloadJson", """
+                    {
+                      "fetchedAt": "2026-07-15T10:00:00+00:00",
+                      "aqi": "42",
+                      "category": "优",
+                      "pollutants": [],
+                      "attributionName": "和风天气",
+                      "attributionUrl": "https://developer.qweather.com/attribution.html"
+                    }
+                    """);
+                await command.ExecuteNonQueryAsync();
+            }
+
+            var cached = await database.GetAirQualityAsync(
+                new WeatherLocation("上海", 31.23, 121.47, "Asia/Shanghai"),
+                "qweather");
+
+            Assert.IsNull(cached);
         }
         finally
         {

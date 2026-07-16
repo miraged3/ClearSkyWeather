@@ -60,6 +60,12 @@ public partial class HomeViewModel(
     public partial string AirQualityMessage { get; set; } = string.Empty;
 
     [ObservableProperty]
+    public partial Visibility WeatherAlertsVisibility { get; set; } = Visibility.Collapsed;
+
+    [ObservableProperty]
+    public partial string WeatherAlertsMessage { get; set; } = string.Empty;
+
+    [ObservableProperty]
     public partial string UpdatedAt { get; set; } = "尚未更新";
 
     [ObservableProperty]
@@ -74,6 +80,10 @@ public partial class HomeViewModel(
     public ObservableCollection<HourlyForecastItem> HourlyForecasts { get; } = [];
 
     public ObservableCollection<AirQualityAttributionItem> AirQualityAttributions { get; } = [];
+
+    public ObservableCollection<WeatherAlertItem> WeatherAlerts { get; } = [];
+
+    public ObservableCollection<WeatherAlertAttributionItem> WeatherAlertAttributions { get; } = [];
 
     private bool CanRefresh() => !IsLoading;
 
@@ -101,6 +111,7 @@ public partial class HomeViewModel(
             var result = await weatherFacade.GetWeatherAsync(query, cancellationToken);
             ApplySnapshot(result.Snapshot);
             ApplyAirQualityStatus(result.AirQualityStatus);
+            ApplyWeatherAlertsStatus(result.WeatherAlertsStatus);
             ErrorMessage = result.IsStale
                 ? "天气暂时无法更新，当前显示上次保存的数据。"
                 : null;
@@ -131,6 +142,7 @@ public partial class HomeViewModel(
         Humidity = $"{snapshot.Current.HumidityPercent}%";
         UpdatedAt = $"更新于 {snapshot.Current.ObservedAt:HH:mm}";
         ApplyAirQuality(snapshot.AirQuality);
+        ApplyWeatherAlerts(snapshot.WeatherAlerts);
 
         var today = DateOnly.FromDateTime(snapshot.Current.ObservedAt.DateTime);
         HourlyForecasts.Clear();
@@ -175,7 +187,7 @@ public partial class HomeViewModel(
         }
 
         AirQualityVisibility = Visibility.Visible;
-        AirQualityAqi = airQuality.Aqi;
+        AirQualityAqi = string.IsNullOrWhiteSpace(airQuality.Aqi) ? "--" : airQuality.Aqi;
         AirQualityCategory = string.IsNullOrWhiteSpace(airQuality.Category)
             ? "空气质量"
             : airQuality.Category;
@@ -183,19 +195,21 @@ public partial class HomeViewModel(
             ? "首要污染物：无"
             : $"首要污染物：{airQuality.PrimaryPollutant}";
         AirQualityAdvice = airQuality.HealthAdvice ?? string.Empty;
-        Pm25Concentration = FormatPollutant(airQuality.Pollutants, "pm2p5");
-        Pm10Concentration = FormatPollutant(airQuality.Pollutants, "pm10");
+        var pollutants = airQuality.Pollutants ?? [];
+        var attributionUrls = airQuality.AttributionUrls ?? [];
+        Pm25Concentration = FormatPollutant(pollutants, "pm2p5");
+        Pm10Concentration = FormatPollutant(pollutants, "pm10");
         AirQualityAttributions.Clear();
-        if (airQuality.AttributionUrls.Count == 0)
+        if (attributionUrls.Count == 0)
         {
             AirQualityAttributions.Add(new AirQualityAttributionItem(
                 $"空气质量数据来源：{airQuality.AttributionName}", null));
         }
         else
         {
-            for (var index = 0; index < airQuality.AttributionUrls.Count; index++)
+            for (var index = 0; index < attributionUrls.Count; index++)
             {
-                var attribution = airQuality.AttributionUrls[index];
+                var attribution = attributionUrls[index];
                 AirQualityAttributions.Add(new AirQualityAttributionItem(
                     index == 0
                         ? $"空气质量数据来源：{airQuality.AttributionName}"
@@ -221,6 +235,53 @@ public partial class HomeViewModel(
         }
     }
 
+    private void ApplyWeatherAlerts(WeatherAlertSet? weatherAlerts)
+    {
+        WeatherAlerts.Clear();
+        WeatherAlertAttributions.Clear();
+        if (weatherAlerts is null || weatherAlerts.Alerts.Count == 0)
+        {
+            WeatherAlertsVisibility = Visibility.Collapsed;
+            return;
+        }
+
+        WeatherAlertsVisibility = Visibility.Visible;
+        foreach (var alert in weatherAlerts.Alerts)
+        {
+            WeatherAlerts.Add(new WeatherAlertItem(
+                alert,
+                weatherAlerts.Attributions,
+                alert.Headline,
+                $"{GetAlertSeverityText(alert.Severity)} · {alert.EventName}",
+                $"发布于 {alert.IssuedAt:MM-dd HH:mm}"));
+        }
+
+        for (var index = 0; index < weatherAlerts.Attributions.Count; index++)
+        {
+            var attribution = weatherAlerts.Attributions[index];
+            var isLink = Uri.TryCreate(attribution, UriKind.Absolute, out var attributionUri);
+            WeatherAlertAttributions.Add(new WeatherAlertAttributionItem(
+                isLink ? $"查看预警数据来源{(index == 0 ? string.Empty : $" {index + 1}")}" : attribution,
+                isLink ? attributionUri : null));
+        }
+    }
+
+    private void ApplyWeatherAlertsStatus(WeatherAlertsStatus status)
+    {
+        WeatherAlertsMessage = status == WeatherAlertsStatus.Stale
+            ? "预警暂时无法更新，当前显示上次保存的信息。"
+            : string.Empty;
+    }
+
+    internal static string GetAlertSeverityText(WeatherAlertSeverity severity) => severity switch
+    {
+        WeatherAlertSeverity.Minor => "一般预警",
+        WeatherAlertSeverity.Moderate => "较重预警",
+        WeatherAlertSeverity.Severe => "严重预警",
+        WeatherAlertSeverity.Extreme => "特别严重预警",
+        _ => "天气预警",
+    };
+
     private static string FormatPollutant(IReadOnlyList<AirPollutant> pollutants, string code)
     {
         var pollutant = pollutants.FirstOrDefault(item =>
@@ -238,7 +299,26 @@ public sealed record HourlyForecastItem(
     string IconGlyph,
     string IconDescription);
 
-public sealed record AirQualityAttributionItem(string Text, Uri? Uri);
+public sealed record AirQualityAttributionItem(string Text, Uri? Uri)
+{
+    public Visibility LinkVisibility => Uri is null ? Visibility.Collapsed : Visibility.Visible;
+
+    public Visibility TextVisibility => Uri is null ? Visibility.Visible : Visibility.Collapsed;
+}
+
+public sealed record WeatherAlertItem(
+    WeatherAlert Alert,
+    IReadOnlyList<string> Attributions,
+    string Headline,
+    string SeverityAndType,
+    string IssuedAt);
+
+public sealed record WeatherAlertAttributionItem(string Text, Uri? Uri)
+{
+    public Visibility LinkVisibility => Uri is null ? Visibility.Collapsed : Visibility.Visible;
+
+    public Visibility TextVisibility => Uri is null ? Visibility.Visible : Visibility.Collapsed;
+}
 
 public sealed record DailyForecastItem(
     string Day,
