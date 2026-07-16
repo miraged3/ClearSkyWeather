@@ -40,6 +40,18 @@
         </ContentControl>
       </Border>
 
+      <Border Padding="20" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+        CornerRadius="12">
+        <StackPanel Spacing="10">
+          <ToggleSwitch Header="天气预警通知"
+            IsOn="{x:Bind ViewModel.WeatherAlertNotificationsEnabled, Mode=TwoWay}" />
+          <TextBlock Text="有新的或更新的天气预警时通知我。"
+            TextWrapping="Wrap" Opacity="0.72" />
+          <TextBlock Text="{x:Bind ViewModel.NotificationAvailabilityMessage, Mode=OneWay}"
+            TextWrapping="Wrap" />
+        </StackPanel>
+      </Border>
+
       <StackPanel Orientation="Horizontal" Spacing="16">
         <Button Content="保存设置" Command="{x:Bind ViewModel.SaveCommand}" Style="{StaticResource AccentButtonStyle}" />
         <TextBlock Text="{x:Bind ViewModel.StatusMessage, Mode=OneWay}" VerticalAlignment="Center" />

@@ -20,7 +20,8 @@ public sealed class ConfigurationWeatherProviderSettingsService(
                 options.Language,
                 options.RequestTimeout,
                 options.HourlyForecastHours,
-                options.DailyForecastDays));
+                options.DailyForecastDays),
+            false);
     }
 
     public void Save(WeatherProviderSettings settings) =>

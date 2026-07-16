@@ -90,6 +90,19 @@ public interface IWeatherAlertsStore
         WeatherAlertSet weatherAlerts,
         DateTimeOffset expiresAt,
         CancellationToken cancellationToken = default);
+    Task<WeatherAlertDetails?> FindWeatherAlertAsync(
+        string providerId,
+        string alertId,
+        CancellationToken cancellationToken = default);
+}
+
+public interface IWeatherAlertNotificationStore
+{
+    Task<bool> TryMarkNotifiedAsync(
+        string providerId,
+        string alertId,
+        DateTimeOffset issuedAt,
+        CancellationToken cancellationToken = default);
 }
 
 public interface IWeatherLocationStore

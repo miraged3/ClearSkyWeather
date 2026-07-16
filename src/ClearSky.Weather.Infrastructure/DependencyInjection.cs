@@ -25,6 +25,8 @@ public static class DependencyInjection
             serviceProvider.GetRequiredService<WeatherDatabase>());
         services.AddSingleton<IWeatherAlertsStore>(serviceProvider =>
             serviceProvider.GetRequiredService<WeatherDatabase>());
+        services.AddSingleton<IWeatherAlertNotificationStore>(serviceProvider =>
+            serviceProvider.GetRequiredService<WeatherDatabase>());
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IWeatherProvider, MockWeatherProvider>();
         services.Configure<QWeatherOptions>(configuration.GetSection(QWeatherOptions.SectionName));

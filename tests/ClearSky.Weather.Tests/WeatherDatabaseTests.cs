@@ -161,10 +161,17 @@ public sealed class WeatherDatabaseTests
 
             var cached = await database.GetWeatherAlertsAsync(location, "qweather");
             var otherProvider = await database.GetWeatherAlertsAsync(location, "mock");
+            var details = await database.FindWeatherAlertAsync("qweather", "alert-1");
             Assert.IsNotNull(cached);
             Assert.HasCount(1, cached.WeatherAlerts.Alerts);
             Assert.AreEqual("alert-1", cached.WeatherAlerts.Alerts[0].Id);
+            Assert.AreEqual("大风蓝色预警", details?.Alert.Headline);
             Assert.IsNull(otherProvider);
+
+            Assert.IsTrue(await database.TryMarkNotifiedAsync("qweather", "alert-1", now));
+            Assert.IsFalse(await database.TryMarkNotifiedAsync("qweather", "alert-1", now));
+            Assert.IsTrue(await database.TryMarkNotifiedAsync(
+                "qweather", "alert-1", now.AddMinutes(10)));
         }
         finally
         {

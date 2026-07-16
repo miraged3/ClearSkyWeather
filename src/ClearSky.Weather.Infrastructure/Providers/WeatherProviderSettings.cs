@@ -4,7 +4,8 @@ namespace ClearSky.Weather.Infrastructure.Providers;
 
 public sealed record WeatherProviderSettings(
     string DefaultProviderId,
-    QWeatherRuntimeSettings QWeather);
+    QWeatherRuntimeSettings QWeather,
+    bool WeatherAlertNotificationsEnabled = false);
 
 public sealed record QWeatherRuntimeSettings(
     bool Enabled,

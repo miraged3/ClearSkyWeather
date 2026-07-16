@@ -2,8 +2,10 @@
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-  IgnorableNamespaces="uap rescap">
+  IgnorableNamespaces="uap com desktop rescap">
   <Identity Name="ClearSky.Weather.Placeholder" Publisher="CN=ClearSkyWeatherDevelopment" Version="0.1.0.0" />
   <Properties>
     <DisplayName>晴空天气</DisplayName>
@@ -25,6 +27,20 @@
         <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" />
         <uap:SplashScreen Image="Assets\SplashScreen.png" BackgroundColor="#1570EF" />
       </uap:VisualElements>
+      <Extensions>
+        <desktop:Extension Category="windows.toastNotificationActivation">
+          <desktop:ToastNotificationActivation
+            ToastActivatorCLSID="D9F61B8A-0D96-4D13-9AC7-35751B7E6C41" />
+        </desktop:Extension>
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:ExeServer Executable="ClearSky.Weather.exe" DisplayName="晴空天气"
+              Arguments="----AppNotificationActivated:">
+              <com:Class Id="D9F61B8A-0D96-4D13-9AC7-35751B7E6C41" />
+            </com:ExeServer>
+          </com:ComServer>
+        </com:Extension>
+      </Extensions>
     </Application>
   </Applications>
   <Capabilities>
@@ -33,4 +49,3 @@
     <DeviceCapability Name="location" />
   </Capabilities>
 </Package>
-

@@ -56,6 +56,10 @@ public sealed record WeatherAlertSet(
     IReadOnlyList<WeatherAlert> Alerts,
     IReadOnlyList<string> Attributions);
 
+public sealed record WeatherAlertDetails(
+    WeatherAlert Alert,
+    IReadOnlyList<string> Attributions);
+
 public sealed record WeatherSnapshot(string ProviderId, WeatherLocation Location, DateTimeOffset FetchedAt,
     CurrentWeather Current, IReadOnlyList<HourlyForecast> Hourly, IReadOnlyList<DailyForecast> Daily,
     AirQuality? AirQuality = null,

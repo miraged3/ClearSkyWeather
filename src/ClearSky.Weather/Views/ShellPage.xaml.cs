@@ -1,11 +1,16 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
+using ClearSky.Weather.Core.Models;
+using ClearSky.Weather.ViewModels;
 
 namespace ClearSky.Weather.Views;
 
 public sealed partial class ShellPage : Page
 {
+    private WeatherAlertItem? _pendingWeatherAlert;
+    private bool _isReady;
+
     public ShellPage()
     {
         InitializeComponent();
@@ -15,8 +20,28 @@ public sealed partial class ShellPage : Page
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         Loaded -= OnLoaded;
+        _isReady = true;
+        if (_pendingWeatherAlert is not null)
+        {
+            ContentFrame.Navigate(typeof(AlertDetailPage), _pendingWeatherAlert);
+            _pendingWeatherAlert = null;
+            return;
+        }
+
         RootNavigation.SelectedItem = RootNavigation.MenuItems[0];
         Navigate("home");
+    }
+
+    public void NavigateToWeatherAlert(WeatherAlertDetails details)
+    {
+        var item = new WeatherAlertItem(details.Alert, details.Attributions);
+        if (!_isReady)
+        {
+            _pendingWeatherAlert = item;
+            return;
+        }
+
+        ContentFrame.Navigate(typeof(AlertDetailPage), item);
     }
 
     private void OnItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)

@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using ClearSky.Weather.Core.Models;
 using ClearSky.Weather.Core.Providers;
+using ClearSky.Weather.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.UI.Xaml;
@@ -10,7 +11,8 @@ namespace ClearSky.Weather.ViewModels;
 
 public partial class HomeViewModel(
     IWeatherFacade weatherFacade,
-    IWeatherLocationStore locationStore) : ObservableObject
+    IWeatherLocationStore locationStore,
+    IWeatherAlertNotificationService alertNotificationService) : ObservableObject
 {
     private static readonly WeatherLocation DefaultLocation = new("上海", 31.23, 121.47, "Asia/Shanghai");
 
@@ -112,6 +114,21 @@ public partial class HomeViewModel(
             ApplySnapshot(result.Snapshot);
             ApplyAirQualityStatus(result.AirQualityStatus);
             ApplyWeatherAlertsStatus(result.WeatherAlertsStatus);
+            try
+            {
+                await alertNotificationService.ShowNewAlertsAsync(
+                    result.Snapshot.ProviderId,
+                    result.Snapshot.WeatherAlerts,
+                    cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception)
+            {
+                // Windows notification failures must not hide successfully loaded weather.
+            }
             ErrorMessage = result.IsStale
                 ? "天气暂时无法更新，当前显示上次保存的数据。"
                 : null;
@@ -248,12 +265,7 @@ public partial class HomeViewModel(
         WeatherAlertsVisibility = Visibility.Visible;
         foreach (var alert in weatherAlerts.Alerts)
         {
-            WeatherAlerts.Add(new WeatherAlertItem(
-                alert,
-                weatherAlerts.Attributions,
-                alert.Headline,
-                $"{GetAlertSeverityText(alert.Severity)} · {alert.EventName}",
-                $"发布于 {alert.IssuedAt:MM-dd HH:mm}"));
+            WeatherAlerts.Add(new WeatherAlertItem(alert, weatherAlerts.Attributions));
         }
 
         for (var index = 0; index < weatherAlerts.Attributions.Count; index++)
@@ -308,10 +320,15 @@ public sealed record AirQualityAttributionItem(string Text, Uri? Uri)
 
 public sealed record WeatherAlertItem(
     WeatherAlert Alert,
-    IReadOnlyList<string> Attributions,
-    string Headline,
-    string SeverityAndType,
-    string IssuedAt);
+    IReadOnlyList<string> Attributions)
+{
+    public string Headline => Alert.Headline;
+
+    public string SeverityAndType =>
+        $"{HomeViewModel.GetAlertSeverityText(Alert.Severity)} · {Alert.EventName}";
+
+    public string IssuedAt => $"发布于 {Alert.IssuedAt:MM-dd HH:mm}";
+}
 
 public sealed record WeatherAlertAttributionItem(string Text, Uri? Uri)
 {

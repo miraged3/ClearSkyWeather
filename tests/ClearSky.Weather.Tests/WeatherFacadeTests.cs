@@ -277,5 +277,11 @@ public sealed class WeatherFacadeTests
             WeatherAlertSet weatherAlerts,
             DateTimeOffset expiresAt,
             CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        public Task<WeatherAlertDetails?> FindWeatherAlertAsync(
+            string providerId,
+            string alertId,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<WeatherAlertDetails?>(null);
     }
 }

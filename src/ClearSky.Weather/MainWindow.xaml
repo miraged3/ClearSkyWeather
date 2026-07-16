@@ -4,5 +4,5 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:views="using:ClearSky.Weather.Views"
   Title="晴空天气">
-  <views:ShellPage />
+  <views:ShellPage x:Name="Shell" />
 </Window>

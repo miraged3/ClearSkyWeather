@@ -10,7 +10,8 @@ public sealed class WeatherDatabase(string databasePath) :
     IWeatherLocationStore,
     IWeatherSnapshotStore,
     IAirQualityStore,
-    IWeatherAlertsStore
+    IWeatherAlertsStore,
+    IWeatherAlertNotificationStore
 {
     private const int WeatherModelVersion = 1;
     private const int AirQualityModelVersion = 2;
@@ -83,6 +84,14 @@ public sealed class WeatherDatabase(string databasePath) :
                 model_version INTEGER NOT NULL,
                 payload_json TEXT NOT NULL,
                 PRIMARY KEY (city_key, provider_id)
+            );
+
+            CREATE TABLE IF NOT EXISTS weather_alert_notifications (
+                provider_id TEXT NOT NULL,
+                alert_id TEXT NOT NULL,
+                issued_at TEXT NOT NULL,
+                notified_at TEXT NOT NULL,
+                PRIMARY KEY (provider_id, alert_id)
             );
             """;
         await command.ExecuteNonQueryAsync(cancellationToken);
@@ -392,6 +401,69 @@ public sealed class WeatherDatabase(string databasePath) :
         command.Parameters.AddWithValue(
             "$payloadJson", JsonSerializer.Serialize(weatherAlerts, SerializerOptions));
         await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    public async Task<WeatherAlertDetails?> FindWeatherAlertAsync(
+        string providerId,
+        string alertId,
+        CancellationToken cancellationToken = default)
+    {
+        await using var connection = await OpenConnectionAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT payload_json
+            FROM weather_alert_snapshots
+            WHERE provider_id = $providerId AND model_version = $modelVersion
+            ORDER BY fetched_at DESC;
+            """;
+        command.Parameters.AddWithValue("$providerId", providerId);
+        command.Parameters.AddWithValue("$modelVersion", WeatherModelVersion);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            try
+            {
+                var weatherAlerts = JsonSerializer.Deserialize<WeatherAlertSet>(
+                    reader.GetString(0), SerializerOptions);
+                var alert = weatherAlerts?.Alerts?.FirstOrDefault(item =>
+                    string.Equals(item.Id, alertId, StringComparison.Ordinal));
+                if (alert is not null)
+                {
+                    return new WeatherAlertDetails(alert, weatherAlerts?.Attributions ?? []);
+                }
+            }
+            catch (JsonException)
+            {
+            }
+        }
+
+        return null;
+    }
+
+    public async Task<bool> TryMarkNotifiedAsync(
+        string providerId,
+        string alertId,
+        DateTimeOffset issuedAt,
+        CancellationToken cancellationToken = default)
+    {
+        var now = DateTimeOffset.UtcNow;
+        await using var connection = await OpenConnectionAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO weather_alert_notifications (provider_id, alert_id, issued_at, notified_at)
+            VALUES ($providerId, $alertId, $issuedAt, $notifiedAt)
+            ON CONFLICT(provider_id, alert_id) DO UPDATE SET
+                issued_at = excluded.issued_at,
+                notified_at = excluded.notified_at
+            WHERE excluded.issued_at > weather_alert_notifications.issued_at;
+            """;
+        command.Parameters.AddWithValue("$providerId", providerId);
+        command.Parameters.AddWithValue("$alertId", alertId);
+        command.Parameters.AddWithValue(
+            "$issuedAt", issuedAt.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture));
+        command.Parameters.AddWithValue(
+            "$notifiedAt", now.ToString("O", CultureInfo.InvariantCulture));
+        return await command.ExecuteNonQueryAsync(cancellationToken) > 0;
     }
 
     private async Task<SqliteConnection> OpenConnectionAsync(CancellationToken cancellationToken)

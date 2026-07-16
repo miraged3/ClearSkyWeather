@@ -31,7 +31,8 @@ public sealed class WindowsWeatherProviderSettingsService(
                 GetString(values, "QWeather.Language", defaults.Language),
                 defaults.RequestTimeout,
                 defaults.HourlyForecastHours,
-                defaults.DailyForecastDays));
+                defaults.DailyForecastDays),
+            GetBoolean(values, "Weather.AlertNotificationsEnabled", false));
     }
 
     public void Save(WeatherProviderSettings settings)
@@ -41,6 +42,7 @@ public sealed class WindowsWeatherProviderSettingsService(
         values["QWeather.Enabled"] = settings.QWeather.Enabled;
         values["QWeather.BaseAddress"] = settings.QWeather.BaseAddress;
         values["QWeather.Language"] = settings.QWeather.Language;
+        values["Weather.AlertNotificationsEnabled"] = settings.WeatherAlertNotificationsEnabled;
         SaveSecret(ApiKeyResource, settings.QWeather.ApiKey);
     }
 

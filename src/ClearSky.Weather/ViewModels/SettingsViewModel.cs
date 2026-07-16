@@ -1,5 +1,6 @@
 using ClearSky.Weather.Infrastructure.Providers;
 using ClearSky.Weather.Infrastructure.Providers.QWeather;
+using ClearSky.Weather.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -10,7 +11,9 @@ public partial class SettingsViewModel : ObservableObject
     private readonly IWeatherProviderSettingsService _settingsService;
     private readonly QWeatherRuntimeSettings _runtimeDefaults;
 
-    public SettingsViewModel(IWeatherProviderSettingsService settingsService)
+    public SettingsViewModel(
+        IWeatherProviderSettingsService settingsService,
+        IWeatherAlertNotificationService alertNotificationService)
     {
         _settingsService = settingsService;
         var settings = settingsService.Load();
@@ -20,6 +23,8 @@ public partial class SettingsViewModel : ObservableObject
             : 0;
         BaseAddress = settings.QWeather.BaseAddress;
         ApiKey = settings.QWeather.ApiKey;
+        WeatherAlertNotificationsEnabled = settings.WeatherAlertNotificationsEnabled;
+        NotificationAvailabilityMessage = alertNotificationService.AvailabilityMessage;
     }
 
     [ObservableProperty]
@@ -33,6 +38,12 @@ public partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     public partial string StatusMessage { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial bool WeatherAlertNotificationsEnabled { get; set; }
+
+    [ObservableProperty]
+    public partial string NotificationAvailabilityMessage { get; set; } = string.Empty;
 
     public bool IsQWeatherSelected => SelectedProviderIndex == 1;
 
@@ -67,7 +78,8 @@ public partial class SettingsViewModel : ObservableObject
         };
         _settingsService.Save(new WeatherProviderSettings(
             isQWeather ? "qweather" : "mock",
-            qWeatherSettings));
+            qWeatherSettings,
+            WeatherAlertNotificationsEnabled));
         BaseAddress = qWeatherSettings.BaseAddress;
         StatusMessage = "设置已保存。";
     }
