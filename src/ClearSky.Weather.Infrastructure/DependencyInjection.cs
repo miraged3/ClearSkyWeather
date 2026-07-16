@@ -40,6 +40,7 @@ public static class DependencyInjection
         services.AddSingleton<IWeatherProvider>(serviceProvider =>
             serviceProvider.GetRequiredService<QWeatherProvider>());
         services.AddSingleton<IWeatherProviderRegistry, WeatherProviderRegistry>();
+        services.AddSingleton<IWeatherAlertMonitor, WeatherAlertMonitor>();
         services.AddSingleton<IWeatherFacade>(serviceProvider => new WeatherFacade(
             serviceProvider.GetRequiredService<IWeatherProviderRegistry>(),
             serviceProvider.GetRequiredService<IWeatherProviderSettingsService>(),

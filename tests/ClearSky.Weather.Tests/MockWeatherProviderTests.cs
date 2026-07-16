@@ -20,4 +20,21 @@ public sealed class MockWeatherProviderTests
         Assert.AreEqual(7, result.Daily.Count);
         Assert.IsTrue(result.Hourly.Count > 0);
     }
+
+    [TestMethod]
+    public async Task SampleAlertKeepsStableIdentityWithinTheSameDay()
+    {
+        var provider = new MockWeatherProvider();
+        var location = new WeatherLocation("上海", 31.23, 121.47, "Asia/Shanghai");
+
+        var first = await provider.GetWeatherAlertsAsync(
+            new WeatherQuery(location), CancellationToken.None);
+        var second = await provider.GetWeatherAlertsAsync(
+            new WeatherQuery(location), CancellationToken.None);
+
+        Assert.IsNotNull(first);
+        Assert.IsNotNull(second);
+        Assert.AreEqual(first.Alerts[0].Id, second.Alerts[0].Id);
+        Assert.AreEqual(first.Alerts[0].IssuedAt, second.Alerts[0].IssuedAt);
+    }
 }

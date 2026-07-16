@@ -9,13 +9,16 @@ namespace ClearSky.Weather.ViewModels;
 public partial class SettingsViewModel : ObservableObject
 {
     private readonly IWeatherProviderSettingsService _settingsService;
+    private readonly IWeatherAlertBackgroundTaskService _backgroundTaskService;
     private readonly QWeatherRuntimeSettings _runtimeDefaults;
 
     public SettingsViewModel(
         IWeatherProviderSettingsService settingsService,
-        IWeatherAlertNotificationService alertNotificationService)
+        IWeatherAlertNotificationService alertNotificationService,
+        IWeatherAlertBackgroundTaskService backgroundTaskService)
     {
         _settingsService = settingsService;
+        _backgroundTaskService = backgroundTaskService;
         var settings = settingsService.Load();
         _runtimeDefaults = settings.QWeather;
         SelectedProviderIndex = string.Equals(settings.DefaultProviderId, "qweather", StringComparison.OrdinalIgnoreCase)
@@ -54,7 +57,7 @@ public partial class SettingsViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void Save()
+    private async Task SaveAsync(CancellationToken cancellationToken)
     {
         var isQWeather = IsQWeatherSelected;
         var normalizedAddress = BaseAddress.Trim();
@@ -81,6 +84,11 @@ public partial class SettingsViewModel : ObservableObject
             qWeatherSettings,
             WeatherAlertNotificationsEnabled));
         BaseAddress = qWeatherSettings.BaseAddress;
-        StatusMessage = "设置已保存。";
+        var backgroundMessage = await _backgroundTaskService.SynchronizeAsync(
+            WeatherAlertNotificationsEnabled,
+            cancellationToken);
+        StatusMessage = string.IsNullOrEmpty(backgroundMessage)
+            ? "设置已保存。"
+            : backgroundMessage;
     }
 }

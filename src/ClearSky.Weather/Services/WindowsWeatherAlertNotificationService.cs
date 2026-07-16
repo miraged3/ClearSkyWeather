@@ -56,7 +56,6 @@ public sealed class WindowsWeatherAlertNotificationService(
             return;
         }
 
-        var manager = AppNotificationManager.Default;
         var now = DateTimeOffset.Now;
         foreach (var alert in weatherAlerts.Alerts ?? [])
         {
@@ -86,7 +85,7 @@ public sealed class WindowsWeatherAlertNotificationService(
                 notification.Expiration = alert.ExpiresAt is not null && alert.ExpiresAt < maximumExpiration
                     ? alert.ExpiresAt.Value
                     : maximumExpiration;
-                manager.Show(notification);
+                AppNotificationManager.Default.Show(notification);
             }
             catch (COMException)
             {

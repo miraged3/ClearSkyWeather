@@ -27,19 +27,27 @@ public sealed class MockWeatherProvider : IWeatherProvider
     {
         cancellationToken.ThrowIfCancellationRequested();
         var now = DateTimeOffset.Now;
+        var issuedAt = new DateTimeOffset(
+            now.Year,
+            now.Month,
+            now.Day,
+            0,
+            0,
+            0,
+            now.Offset);
         IReadOnlyList<WeatherAlert> alerts = string.Equals(
             query.Location.DisplayName, "上海", StringComparison.OrdinalIgnoreCase)
             ?
             [
                 new WeatherAlert(
-                    "mock-wind-alert",
+                    "mock-wind-alert-v2",
                     "大风蓝色预警",
                     "大风",
                     "示例气象台",
-                    now.AddMinutes(-30),
-                    now.AddMinutes(-30),
-                    now,
-                    now.AddHours(12),
+                    issuedAt,
+                    issuedAt,
+                    issuedAt,
+                    issuedAt.AddDays(1),
                     WeatherAlertSeverity.Minor,
                     "blue",
                     "预计未来数小时可能出现较强阵风，请注意出行安全。",

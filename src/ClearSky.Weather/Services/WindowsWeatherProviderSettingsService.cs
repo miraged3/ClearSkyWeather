@@ -15,13 +15,11 @@ public sealed class WindowsWeatherProviderSettingsService(
 {
     private const string CredentialUserName = "qweather";
     private const string ApiKeyResource = "ClearSky.Weather.QWeather.ApiKey";
-    private readonly ApplicationDataContainer _localSettings = ApplicationData.Current.LocalSettings;
-    private readonly PasswordVault _passwordVault = new();
 
     public WeatherProviderSettings Load()
     {
         var defaults = qWeatherOptions.Value;
-        var values = _localSettings.Values;
+        var values = ApplicationData.Current.LocalSettings.Values;
         return new WeatherProviderSettings(
             GetString(values, "Weather.DefaultProvider", configuration["WeatherProviders:DefaultProvider"] ?? "mock"),
             new QWeatherRuntimeSettings(
@@ -37,7 +35,7 @@ public sealed class WindowsWeatherProviderSettingsService(
 
     public void Save(WeatherProviderSettings settings)
     {
-        var values = _localSettings.Values;
+        var values = ApplicationData.Current.LocalSettings.Values;
         values["Weather.DefaultProvider"] = settings.DefaultProviderId;
         values["QWeather.Enabled"] = settings.QWeather.Enabled;
         values["QWeather.BaseAddress"] = settings.QWeather.BaseAddress;
@@ -46,11 +44,11 @@ public sealed class WindowsWeatherProviderSettingsService(
         SaveSecret(ApiKeyResource, settings.QWeather.ApiKey);
     }
 
-    private string ReadSecret(string resource, string fallback)
+    private static string ReadSecret(string resource, string fallback)
     {
         try
         {
-            var credential = _passwordVault.Retrieve(resource, CredentialUserName);
+            var credential = new PasswordVault().Retrieve(resource, CredentialUserName);
             credential.RetrievePassword();
             return credential.Password;
         }
@@ -60,20 +58,21 @@ public sealed class WindowsWeatherProviderSettingsService(
         }
     }
 
-    private void SaveSecret(string resource, string secret)
+    private static void SaveSecret(string resource, string secret)
     {
-        RemoveSecret(resource);
+        var passwordVault = new PasswordVault();
+        RemoveSecret(passwordVault, resource);
         if (!string.IsNullOrWhiteSpace(secret))
         {
-            _passwordVault.Add(new PasswordCredential(resource, CredentialUserName, secret));
+            passwordVault.Add(new PasswordCredential(resource, CredentialUserName, secret));
         }
     }
 
-    private void RemoveSecret(string resource)
+    private static void RemoveSecret(PasswordVault passwordVault, string resource)
     {
         try
         {
-            _passwordVault.Remove(_passwordVault.Retrieve(resource, CredentialUserName));
+            passwordVault.Remove(passwordVault.Retrieve(resource, CredentialUserName));
         }
         catch (COMException)
         {

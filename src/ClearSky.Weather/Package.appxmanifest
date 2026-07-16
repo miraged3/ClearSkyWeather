@@ -28,6 +28,12 @@
         <uap:SplashScreen Image="Assets\SplashScreen.png" BackgroundColor="#1570EF" />
       </uap:VisualElements>
       <Extensions>
+        <Extension Category="windows.backgroundTasks"
+          EntryPoint="Microsoft.Windows.ApplicationModel.Background.UniversalBGTask.Task">
+          <BackgroundTasks>
+            <Task Type="general" />
+          </BackgroundTasks>
+        </Extension>
         <desktop:Extension Category="windows.toastNotificationActivation">
           <desktop:ToastNotificationActivation
             ToastActivatorCLSID="D9F61B8A-0D96-4D13-9AC7-35751B7E6C41" />
@@ -40,9 +46,30 @@
             </com:ExeServer>
           </com:ComServer>
         </com:Extension>
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:ExeServer Executable="ClearSky.Weather.exe"
+              Arguments="-RegisterForWeatherAlertTaskServer"
+              DisplayName="晴空天气"
+              LaunchAndActivationPermission="O:PSG:BUD:(A;;11;;;IU)(A;;11;;;S-1-15-2-1)S:(ML;;NX;;;LW)">
+              <com:Class Id="2E1BCB66-EAB6-4E3D-845F-260EF64A4B10"
+                DisplayName="晴空天气" />
+            </com:ExeServer>
+          </com:ComServer>
+        </com:Extension>
       </Extensions>
     </Application>
   </Applications>
+  <Extensions>
+    <Extension Category="windows.activatableClass.inProcessServer">
+      <InProcessServer>
+        <Path>Microsoft.Windows.ApplicationModel.Background.UniversalBGTask.dll</Path>
+        <ActivatableClass
+          ActivatableClassId="Microsoft.Windows.ApplicationModel.Background.UniversalBGTask.Task"
+          ThreadingModel="both" />
+      </InProcessServer>
+    </Extension>
+  </Extensions>
   <Capabilities>
     <rescap:Capability Name="runFullTrust" />
     <Capability Name="internetClient" />

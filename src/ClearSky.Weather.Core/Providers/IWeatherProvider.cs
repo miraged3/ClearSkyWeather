@@ -105,6 +105,16 @@ public interface IWeatherAlertNotificationStore
         CancellationToken cancellationToken = default);
 }
 
+public sealed record WeatherAlertCheckResult(
+    string ProviderId,
+    WeatherAlertSet WeatherAlerts);
+
+public interface IWeatherAlertMonitor
+{
+    Task<WeatherAlertCheckResult?> CheckDefaultLocationAsync(
+        CancellationToken cancellationToken = default);
+}
+
 public interface IWeatherLocationStore
 {
     Task<WeatherLocation?> GetDefaultAsync(CancellationToken cancellationToken = default);

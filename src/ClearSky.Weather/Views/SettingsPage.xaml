@@ -45,7 +45,7 @@
         <StackPanel Spacing="10">
           <ToggleSwitch Header="天气预警通知"
             IsOn="{x:Bind ViewModel.WeatherAlertNotificationsEnabled, Mode=TwoWay}" />
-          <TextBlock Text="有新的或更新的天气预警时通知我。"
+          <TextBlock Text="有新的或更新的天气预警时通知我，应用关闭后也会定期检查。"
             TextWrapping="Wrap" Opacity="0.72" />
           <TextBlock Text="{x:Bind ViewModel.NotificationAvailabilityMessage, Mode=OneWay}"
             TextWrapping="Wrap" />
