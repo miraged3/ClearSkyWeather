@@ -10,18 +10,6 @@
   HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
   HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
   Background="Transparent">
-  <Page.Resources>
-    <Style x:Key="OverlayTextStyle" TargetType="TextBlock">
-      <Setter Property="Foreground" Value="{ThemeResource AppOverlayForegroundBrush}" />
-    </Style>
-    <Style x:Key="OverlaySectionTitleStyle" TargetType="TextBlock"
-      BasedOn="{StaticResource SubtitleTextBlockStyle}">
-      <Setter Property="Foreground" Value="{ThemeResource AppOverlayForegroundBrush}" />
-      <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="CharacterSpacing" Value="40" />
-    </Style>
-  </Page.Resources>
-
   <ScrollViewer HorizontalContentAlignment="Stretch"
     HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
     <Grid x:Name="RootLayout" MaxWidth="1120" Padding="20,24,20,48"

@@ -4,6 +4,7 @@ using ClearSky.Weather.Services;
 using ClearSky.Weather.Core.Models;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.UI.Xaml;
 
 namespace ClearSky.Weather.ViewModels;
 
@@ -70,9 +71,19 @@ public partial class SettingsViewModel : ObservableObject
 
     public bool IsQWeatherSelected => SelectedProviderIndex == 1;
 
+    public Visibility QWeatherSettingsVisibility =>
+        IsQWeatherSelected ? Visibility.Visible : Visibility.Collapsed;
+
+    public bool AreNotificationsAvailable =>
+        string.IsNullOrEmpty(NotificationAvailabilityMessage);
+
+    public Visibility NotificationAvailabilityVisibility =>
+        AreNotificationsAvailable ? Visibility.Collapsed : Visibility.Visible;
+
     partial void OnSelectedProviderIndexChanged(int value)
     {
         OnPropertyChanged(nameof(IsQWeatherSelected));
+        OnPropertyChanged(nameof(QWeatherSettingsVisibility));
         StatusMessage = string.Empty;
     }
 
