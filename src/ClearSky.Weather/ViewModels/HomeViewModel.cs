@@ -12,7 +12,8 @@ namespace ClearSky.Weather.ViewModels;
 public partial class HomeViewModel(
     IWeatherFacade weatherFacade,
     IWeatherLocationStore locationStore,
-    IWeatherAlertNotificationService alertNotificationService) : ObservableObject
+    IWeatherAlertNotificationService alertNotificationService,
+    IAppPreferencesService preferencesService) : ObservableObject
 {
     private static readonly WeatherLocation DefaultLocation = new("上海", 31.23, 121.47, "Asia/Shanghai");
 
@@ -90,13 +91,16 @@ public partial class HomeViewModel(
     private bool CanRefresh() => !IsLoading;
 
     public Task LoadAsync(CancellationToken cancellationToken = default) =>
-        RefreshCoreAsync(forceRefresh: false, cancellationToken);
+        RefreshCoreAsync(forceRefresh: false, isInitialLoad: true, cancellationToken);
 
     [RelayCommand(CanExecute = nameof(CanRefresh))]
     private Task RefreshAsync(CancellationToken cancellationToken) =>
-        RefreshCoreAsync(forceRefresh: true, cancellationToken);
+        RefreshCoreAsync(forceRefresh: true, isInitialLoad: false, cancellationToken);
 
-    private async Task RefreshCoreAsync(bool forceRefresh, CancellationToken cancellationToken)
+    private async Task RefreshCoreAsync(
+        bool forceRefresh,
+        bool isInitialLoad,
+        CancellationToken cancellationToken)
     {
         try
         {
@@ -108,6 +112,13 @@ public partial class HomeViewModel(
             if (cached is not null)
             {
                 ApplySnapshot(cached.Snapshot);
+            }
+
+            if (isInitialLoad &&
+                !preferencesService.Load().RefreshOnStartup &&
+                cached is not null)
+            {
+                return;
             }
 
             var result = await weatherFacade.GetWeatherAsync(query, cancellationToken);
@@ -148,14 +159,17 @@ public partial class HomeViewModel(
 
     private void ApplySnapshot(WeatherSnapshot snapshot)
     {
+        var temperatureUnit = preferencesService.Load().TemperatureUnit;
         LocationName = snapshot.Location.DisplayName;
-        Temperature = $"{snapshot.Current.TemperatureCelsius:0}°";
+        Temperature = TemperatureFormatter.Format(
+            snapshot.Current.TemperatureCelsius, temperatureUnit);
         Condition = snapshot.Current.Description;
         CurrentIconGlyph = WeatherPresentation.GetIconGlyph(
             snapshot.Current.Condition,
             WeatherPresentation.IsDaytime(snapshot.Current.ObservedAt));
         CurrentIconDescription = snapshot.Current.Description;
-        FeelsLikeTemperature = $"{snapshot.Current.FeelsLikeCelsius:0}°";
+        FeelsLikeTemperature = TemperatureFormatter.Format(
+            snapshot.Current.FeelsLikeCelsius, temperatureUnit);
         Humidity = $"{snapshot.Current.HumidityPercent}%";
         UpdatedAt = $"更新于 {snapshot.Current.ObservedAt:HH:mm}";
         ApplyAirQuality(snapshot.AirQuality);
@@ -168,7 +182,7 @@ public partial class HomeViewModel(
             HourlyForecasts.Add(new HourlyForecastItem(
                 WeatherPresentation.GetHourLabel(forecast.ForecastTime, today),
                 forecast.Description,
-                $"{forecast.TemperatureCelsius:0}°",
+                TemperatureFormatter.Format(forecast.TemperatureCelsius, temperatureUnit),
                 WeatherPresentation.GetIconGlyph(
                     forecast.Condition,
                     WeatherPresentation.IsDaytime(forecast.ForecastTime)),
@@ -182,7 +196,10 @@ public partial class HomeViewModel(
                 WeatherPresentation.GetDayLabel(forecast.Date, today),
                 forecast.Date.ToString("MM月dd日", CultureInfo.InvariantCulture),
                 forecast.Description,
-                $"{forecast.MinimumTemperatureCelsius:0}° / {forecast.MaximumTemperatureCelsius:0}°",
+                TemperatureFormatter.FormatRange(
+                    forecast.MinimumTemperatureCelsius,
+                    forecast.MaximumTemperatureCelsius,
+                    temperatureUnit),
                 WeatherPresentation.GetIconGlyph(forecast.Condition, isDaytime: true),
                 forecast.Description));
         }

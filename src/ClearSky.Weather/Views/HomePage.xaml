@@ -7,7 +7,8 @@
   xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
   mc:Ignorable="d"
   Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
-  <ScrollViewer>
+  <ScrollViewer HorizontalContentAlignment="Stretch"
+    HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
     <Grid x:Name="RootLayout" MaxWidth="1100" Padding="20" HorizontalAlignment="Stretch">
       <VisualStateManager.VisualStateGroups>
         <VisualStateGroup>

@@ -4,7 +4,8 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:local="using:ClearSky.Weather.ViewModels"
   Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
-  <ScrollViewer>
+  <ScrollViewer HorizontalContentAlignment="Stretch"
+    HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
     <StackPanel MaxWidth="820" Padding="32" Spacing="24" HorizontalAlignment="Stretch">
       <Button Click="OnBackClick" AutomationProperties.Name="返回天气页面">
         <StackPanel Orientation="Horizontal" Spacing="8">

@@ -44,6 +44,8 @@ public partial class App : Application
         }
 
         _window = new MainWindow();
+        Services.GetRequiredService<IAppThemeService>().Apply(
+            Services.GetRequiredService<IAppPreferencesService>().Load().Theme);
 
         try
         {
@@ -115,4 +117,19 @@ public partial class App : Application
         AppNotificationActivatedEventArgs args,
         string key) =>
         args.Arguments.TryGetValue(key, out var value) ? value : null;
+
+    internal void ApplyTheme(AppThemePreference preference)
+    {
+        if (_window?.Content is not FrameworkElement root)
+        {
+            return;
+        }
+
+        root.RequestedTheme = preference switch
+        {
+            AppThemePreference.Light => ElementTheme.Light,
+            AppThemePreference.Dark => ElementTheme.Dark,
+            _ => ElementTheme.Default,
+        };
+    }
 }

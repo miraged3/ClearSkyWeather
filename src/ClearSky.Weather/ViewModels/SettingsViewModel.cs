@@ -1,6 +1,7 @@
 using ClearSky.Weather.Infrastructure.Providers;
 using ClearSky.Weather.Infrastructure.Providers.QWeather;
 using ClearSky.Weather.Services;
+using ClearSky.Weather.Core.Models;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -10,15 +11,21 @@ public partial class SettingsViewModel : ObservableObject
 {
     private readonly IWeatherProviderSettingsService _settingsService;
     private readonly IWeatherAlertBackgroundTaskService _backgroundTaskService;
+    private readonly IAppPreferencesService _preferencesService;
+    private readonly IAppThemeService _themeService;
     private readonly QWeatherRuntimeSettings _runtimeDefaults;
 
     public SettingsViewModel(
         IWeatherProviderSettingsService settingsService,
         IWeatherAlertNotificationService alertNotificationService,
-        IWeatherAlertBackgroundTaskService backgroundTaskService)
+        IWeatherAlertBackgroundTaskService backgroundTaskService,
+        IAppPreferencesService preferencesService,
+        IAppThemeService themeService)
     {
         _settingsService = settingsService;
         _backgroundTaskService = backgroundTaskService;
+        _preferencesService = preferencesService;
+        _themeService = themeService;
         var settings = settingsService.Load();
         _runtimeDefaults = settings.QWeather;
         SelectedProviderIndex = string.Equals(settings.DefaultProviderId, "qweather", StringComparison.OrdinalIgnoreCase)
@@ -28,6 +35,10 @@ public partial class SettingsViewModel : ObservableObject
         ApiKey = settings.QWeather.ApiKey;
         WeatherAlertNotificationsEnabled = settings.WeatherAlertNotificationsEnabled;
         NotificationAvailabilityMessage = alertNotificationService.AvailabilityMessage;
+        var preferences = preferencesService.Load();
+        SelectedTemperatureUnitIndex = (int)preferences.TemperatureUnit;
+        SelectedThemeIndex = (int)preferences.Theme;
+        RefreshOnStartup = preferences.RefreshOnStartup;
     }
 
     [ObservableProperty]
@@ -47,6 +58,15 @@ public partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     public partial string NotificationAvailabilityMessage { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial int SelectedTemperatureUnitIndex { get; set; }
+
+    [ObservableProperty]
+    public partial int SelectedThemeIndex { get; set; }
+
+    [ObservableProperty]
+    public partial bool RefreshOnStartup { get; set; }
 
     public bool IsQWeatherSelected => SelectedProviderIndex == 1;
 
@@ -83,6 +103,19 @@ public partial class SettingsViewModel : ObservableObject
             isQWeather ? "qweather" : "mock",
             qWeatherSettings,
             WeatherAlertNotificationsEnabled));
+        var preferences = new AppPreferences(
+            SelectedTemperatureUnitIndex == (int)TemperatureUnit.Fahrenheit
+                ? TemperatureUnit.Fahrenheit
+                : TemperatureUnit.Celsius,
+            SelectedThemeIndex switch
+            {
+                (int)AppThemePreference.Light => AppThemePreference.Light,
+                (int)AppThemePreference.Dark => AppThemePreference.Dark,
+                _ => AppThemePreference.System,
+            },
+            RefreshOnStartup);
+        _preferencesService.Save(preferences);
+        _themeService.Apply(preferences.Theme);
         BaseAddress = qWeatherSettings.BaseAddress;
         var backgroundMessage = await _backgroundTaskService.SynchronizeAsync(
             WeatherAlertNotificationsEnabled,
