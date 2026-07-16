@@ -23,6 +23,7 @@ internal static class WeatherAppHost
         builder.Services.AddSingleton<IWeatherProviderSettingsService, WindowsWeatherProviderSettingsService>();
         builder.Services.AddSingleton<IWeatherAlertNotificationService, WindowsWeatherAlertNotificationService>();
         builder.Services.AddSingleton<IWeatherAlertBackgroundTaskService, WindowsWeatherAlertBackgroundTaskService>();
+        builder.Services.AddSingleton<IDeviceLocationService, WindowsDeviceLocationService>();
         builder.Services.AddTransient<HomeViewModel>();
         builder.Services.AddTransient<CitiesViewModel>();
         builder.Services.AddTransient<SettingsViewModel>();

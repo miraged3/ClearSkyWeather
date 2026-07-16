@@ -51,6 +51,7 @@ public sealed class WeatherDatabase(string databasePath) :
                 time_zone_id TEXT NOT NULL,
                 is_favorite INTEGER NOT NULL DEFAULT 1,
                 is_default INTEGER NOT NULL DEFAULT 0,
+                is_device_location INTEGER NOT NULL DEFAULT 0,
                 sort_order INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL,
                 UNIQUE (latitude, longitude)
@@ -95,6 +96,7 @@ public sealed class WeatherDatabase(string databasePath) :
             );
             """;
         await command.ExecuteNonQueryAsync(cancellationToken);
+        await EnsureDeviceLocationColumnAsync(connection, cancellationToken);
     }
 
     public async Task<WeatherLocation?> GetDefaultAsync(CancellationToken cancellationToken = default)
@@ -102,7 +104,7 @@ public sealed class WeatherDatabase(string databasePath) :
         await using var connection = await OpenConnectionAsync(cancellationToken);
         await using var command = connection.CreateCommand();
         command.CommandText = """
-            SELECT display_name, latitude, longitude, time_zone_id
+            SELECT display_name, latitude, longitude, time_zone_id, is_device_location
             FROM cities
             WHERE is_default = 1
             LIMIT 1;
@@ -117,7 +119,7 @@ public sealed class WeatherDatabase(string databasePath) :
         await using var connection = await OpenConnectionAsync(cancellationToken);
         await using var command = connection.CreateCommand();
         command.CommandText = """
-            SELECT display_name, latitude, longitude, time_zone_id
+            SELECT display_name, latitude, longitude, time_zone_id, is_device_location
             FROM cities
             WHERE is_favorite = 1
             ORDER BY is_default DESC, sort_order, id;
@@ -146,19 +148,29 @@ public sealed class WeatherDatabase(string databasePath) :
             await clearDefault.ExecuteNonQueryAsync(cancellationToken);
         }
 
+        if (location.IsDeviceLocation)
+        {
+            await using var removePreviousDeviceLocation = connection.CreateCommand();
+            removePreviousDeviceLocation.Transaction = transaction;
+            removePreviousDeviceLocation.CommandText =
+                "DELETE FROM cities WHERE is_device_location = 1;";
+            await removePreviousDeviceLocation.ExecuteNonQueryAsync(cancellationToken);
+        }
+
         await using (var save = connection.CreateCommand())
         {
             save.Transaction = transaction;
             save.CommandText = """
                 INSERT INTO cities (
                     display_name, latitude, longitude, time_zone_id,
-                    is_favorite, is_default, sort_order, created_at)
-                VALUES ($name, $latitude, $longitude, $timeZoneId, 1, 1, 0, $createdAt)
+                    is_favorite, is_default, is_device_location, sort_order, created_at)
+                VALUES ($name, $latitude, $longitude, $timeZoneId, 1, 1, $isDeviceLocation, 0, $createdAt)
                 ON CONFLICT(latitude, longitude) DO UPDATE SET
                     display_name = excluded.display_name,
                     time_zone_id = excluded.time_zone_id,
                     is_favorite = 1,
-                    is_default = 1;
+                    is_default = 1,
+                    is_device_location = excluded.is_device_location;
                 """;
             AddLocationParameters(save, location);
             save.Parameters.AddWithValue("$createdAt", DateTimeOffset.UtcNow.ToString("O"));
@@ -477,7 +489,9 @@ public sealed class WeatherDatabase(string databasePath) :
         reader.GetString(0),
         reader.GetDouble(1),
         reader.GetDouble(2),
-        reader.GetString(3));
+        reader.GetString(3),
+        null,
+        reader.GetInt32(4) != 0);
 
     private static void AddLocationParameters(SqliteCommand command, WeatherLocation location)
     {
@@ -485,6 +499,53 @@ public sealed class WeatherDatabase(string databasePath) :
         command.Parameters.AddWithValue("$latitude", location.Latitude);
         command.Parameters.AddWithValue("$longitude", location.Longitude);
         command.Parameters.AddWithValue("$timeZoneId", location.TimeZoneId);
+        command.Parameters.AddWithValue("$isDeviceLocation", location.IsDeviceLocation ? 1 : 0);
+    }
+
+    private static async Task EnsureDeviceLocationColumnAsync(
+        SqliteConnection connection,
+        CancellationToken cancellationToken)
+    {
+        if (await HasColumnAsync(connection, "cities", "is_device_location", cancellationToken))
+        {
+            return;
+        }
+
+        try
+        {
+            await using var migration = connection.CreateCommand();
+            migration.CommandText =
+                "ALTER TABLE cities ADD COLUMN is_device_location INTEGER NOT NULL DEFAULT 0;";
+            await migration.ExecuteNonQueryAsync(cancellationToken);
+        }
+        catch (SqliteException exception) when (exception.SqliteErrorCode == 1)
+        {
+            if (!await HasColumnAsync(
+                    connection, "cities", "is_device_location", cancellationToken))
+            {
+                throw;
+            }
+        }
+    }
+
+    private static async Task<bool> HasColumnAsync(
+        SqliteConnection connection,
+        string tableName,
+        string columnName,
+        CancellationToken cancellationToken)
+    {
+        await using var inspect = connection.CreateCommand();
+        inspect.CommandText = $"PRAGMA table_info({tableName});";
+        await using var reader = await inspect.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            if (string.Equals(reader.GetString(1), columnName, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static string BuildCityKey(WeatherLocation location) =>

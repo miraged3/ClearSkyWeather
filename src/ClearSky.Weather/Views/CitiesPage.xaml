@@ -11,6 +11,23 @@
         <TextBlock Text="搜索城市并选择要查看的天气。" Opacity="0.72" />
       </StackPanel>
 
+      <Border Padding="20" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+        CornerRadius="12">
+        <StackPanel Spacing="12">
+          <StackPanel Spacing="4">
+            <TextBlock Text="当前位置" FontWeight="SemiBold" />
+            <TextBlock Text="使用设备的大致位置查看当地天气。" Opacity="0.72"
+              TextWrapping="Wrap" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <HyperlinkButton Content="位置设置"
+              NavigateUri="ms-settings:privacy-location" />
+            <Button Content="使用当前位置"
+              Command="{x:Bind ViewModel.UseCurrentLocationCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
       <Grid ColumnSpacing="12">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*" />
@@ -22,7 +39,7 @@
           Style="{StaticResource AccentButtonStyle}" />
       </Grid>
 
-      <ProgressRing IsActive="{x:Bind ViewModel.IsSearching, Mode=OneWay}"
+      <ProgressRing IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}"
         HorizontalAlignment="Left" />
       <TextBlock Text="{x:Bind ViewModel.StatusMessage, Mode=OneWay}" TextWrapping="Wrap" />
 

@@ -5,7 +5,8 @@ public sealed record WeatherLocation(
     double Latitude,
     double Longitude,
     string TimeZoneId,
-    string? ProviderLocationId = null);
+    string? ProviderLocationId = null,
+    bool IsDeviceLocation = false);
 
 public sealed record LocationSearchResult(
     WeatherLocation Location,

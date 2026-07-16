@@ -8,7 +8,8 @@ namespace ClearSky.Weather.ViewModels;
 
 public partial class CitiesViewModel(
     IWeatherFacade weatherFacade,
-    IWeatherLocationStore locationStore) : ObservableObject
+    IWeatherLocationStore locationStore,
+    IDeviceLocationService deviceLocationService) : ObservableObject
 {
     private WeatherLocation? _defaultLocation;
 
@@ -22,18 +23,69 @@ public partial class CitiesViewModel(
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SearchCommand))]
+    [NotifyCanExecuteChangedFor(nameof(UseCurrentLocationCommand))]
+    [NotifyPropertyChangedFor(nameof(IsBusy))]
     public partial bool IsSearching { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(UseCurrentLocationCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SearchCommand))]
+    [NotifyPropertyChangedFor(nameof(IsBusy))]
+    public partial bool IsLocating { get; set; }
+
+    public bool IsBusy => IsSearching || IsLocating;
 
     public ObservableCollection<LocationSearchItem> SearchResults { get; } = [];
 
     public ObservableCollection<SavedLocationItem> SavedLocations { get; } = [];
 
-    private bool CanSearch() => !IsSearching;
+    private bool CanSearch() => !IsBusy;
+
+    private bool CanUseCurrentLocation() => !IsBusy;
 
     public async Task LoadAsync(CancellationToken cancellationToken = default)
     {
         _defaultLocation = await locationStore.GetDefaultAsync(cancellationToken);
         await ReloadSavedLocationsAsync(cancellationToken);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanUseCurrentLocation), IncludeCancelCommand = true)]
+    private async Task UseCurrentLocationAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            IsLocating = true;
+            StatusMessage = "正在获取当前位置…";
+            var result = await deviceLocationService.GetCurrentLocationAsync(cancellationToken);
+            if (result.Status == DeviceLocationStatus.AccessDenied)
+            {
+                StatusMessage = "无法使用当前位置，请在 Windows 设置中开启位置权限。";
+                return;
+            }
+
+            if (result.Status != DeviceLocationStatus.Success || result.Location is null)
+            {
+                StatusMessage = "暂时无法获取当前位置，请稍后重试或手动选择城市。";
+                return;
+            }
+
+            await locationStore.SaveAndSetDefaultAsync(result.Location, cancellationToken);
+            _defaultLocation = result.Location;
+            StatusMessage = "已切换到当前位置。";
+            await ReloadSavedLocationsAsync(cancellationToken);
+            CurrentLocationChanged?.Invoke(this, EventArgs.Empty);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception)
+        {
+            StatusMessage = "暂时无法获取当前位置，请稍后重试或手动选择城市。";
+        }
+        finally
+        {
+            IsLocating = false;
+        }
     }
 
     [RelayCommand(CanExecute = nameof(CanSearch), IncludeCancelCommand = true)]
@@ -154,7 +206,11 @@ public partial class CitiesViewModel(
             SavedLocations.Add(new SavedLocationItem(
                 location,
                 location.DisplayName,
-                isCurrent ? "当前城市" : "点击切换"));
+                isCurrent
+                    ? "当前城市"
+                    : location.IsDeviceLocation
+                        ? "上次定位 · 点击切换"
+                        : "点击切换"));
         }
     }
 

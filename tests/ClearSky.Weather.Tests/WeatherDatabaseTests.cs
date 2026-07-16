@@ -10,6 +10,83 @@ namespace ClearSky.Weather.Tests;
 public sealed class WeatherDatabaseTests
 {
     [TestMethod]
+    public async Task DeviceLocationReplacesThePreviousPosition()
+    {
+        var databasePath = Path.Combine(Path.GetTempPath(), $"clearsky-{Guid.NewGuid():N}.db");
+        try
+        {
+            var database = new WeatherDatabase(databasePath);
+            await database.InitializeAsync();
+            await database.SaveAndSetDefaultAsync(
+                new WeatherLocation("上海", 31.23, 121.47, "Asia/Shanghai"));
+            await database.SaveAndSetDefaultAsync(
+                new WeatherLocation("当前位置", 30.1234, 120.1234, "China Standard Time", null, true));
+            await database.SaveAndSetDefaultAsync(
+                new WeatherLocation("当前位置", 30.5678, 120.5678, "China Standard Time", null, true));
+
+            var saved = await database.GetSavedAsync();
+            var deviceLocations = saved.Where(location => location.IsDeviceLocation).ToArray();
+
+            Assert.HasCount(1, deviceLocations);
+            Assert.AreEqual(30.5678, deviceLocations[0].Latitude);
+            Assert.IsTrue((await database.GetDefaultAsync())?.IsDeviceLocation);
+            Assert.HasCount(2, saved);
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            if (File.Exists(databasePath))
+            {
+                File.Delete(databasePath);
+            }
+        }
+    }
+
+    [TestMethod]
+    public async Task InitializeUpgradesAnExistingCitiesTable()
+    {
+        var databasePath = Path.Combine(Path.GetTempPath(), $"clearsky-{Guid.NewGuid():N}.db");
+        try
+        {
+            await using (var connection = new SqliteConnection($"Data Source={databasePath}"))
+            {
+                await connection.OpenAsync();
+                await using var command = connection.CreateCommand();
+                command.CommandText = """
+                    CREATE TABLE cities (
+                        id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                        display_name TEXT NOT NULL,
+                        latitude REAL NOT NULL,
+                        longitude REAL NOT NULL,
+                        time_zone_id TEXT NOT NULL,
+                        is_favorite INTEGER NOT NULL DEFAULT 1,
+                        is_default INTEGER NOT NULL DEFAULT 0,
+                        sort_order INTEGER NOT NULL DEFAULT 0,
+                        created_at TEXT NOT NULL,
+                        UNIQUE (latitude, longitude)
+                    );
+                    """;
+                await command.ExecuteNonQueryAsync();
+            }
+
+            var database = new WeatherDatabase(databasePath);
+            await database.InitializeAsync();
+            await database.SaveAndSetDefaultAsync(
+                new WeatherLocation("当前位置", 31.2, 121.5, "China Standard Time", null, true));
+
+            Assert.IsTrue((await database.GetDefaultAsync())?.IsDeviceLocation);
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            if (File.Exists(databasePath))
+            {
+                File.Delete(databasePath);
+            }
+        }
+    }
+
+    [TestMethod]
     public async Task SavesSwitchesAndRemovesDefaultLocation()
     {
         var databasePath = Path.Combine(Path.GetTempPath(), $"clearsky-{Guid.NewGuid():N}.db");

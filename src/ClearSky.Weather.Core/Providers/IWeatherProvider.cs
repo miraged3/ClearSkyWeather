@@ -115,6 +115,23 @@ public interface IWeatherAlertMonitor
         CancellationToken cancellationToken = default);
 }
 
+public enum DeviceLocationStatus
+{
+    Success,
+    AccessDenied,
+    Unavailable,
+}
+
+public sealed record DeviceLocationResult(
+    DeviceLocationStatus Status,
+    WeatherLocation? Location = null);
+
+public interface IDeviceLocationService
+{
+    Task<DeviceLocationResult> GetCurrentLocationAsync(
+        CancellationToken cancellationToken = default);
+}
+
 public interface IWeatherLocationStore
 {
     Task<WeatherLocation?> GetDefaultAsync(CancellationToken cancellationToken = default);
