@@ -4,9 +4,15 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   Background="Transparent">
   <Page.Resources>
-    <SolidColorBrush x:Key="NavigationViewExpandedPaneBackground" Color="Transparent" />
+    <AcrylicBrush x:Key="NavigationPaneAcrylicBrush"
+      TintColor="Transparent" TintOpacity="0" TintLuminosityOpacity="0"
+      FallbackColor="Transparent" />
+    <SolidColorBrush x:Key="NavigationPaneTransparentBrush" Color="Transparent" />
+    <SolidColorBrush x:Key="SplitViewLightDismissOverlayBackground" Color="Transparent" />
+    <StaticResource x:Key="NavigationViewExpandedPaneBackground"
+      ResourceKey="NavigationPaneTransparentBrush" />
     <StaticResource x:Key="NavigationViewDefaultPaneBackground"
-      ResourceKey="AcrylicInAppFillColorBaseBrush" />
+      ResourceKey="NavigationPaneTransparentBrush" />
     <SolidColorBrush x:Key="NavigationViewTopPaneBackground" Color="Transparent" />
     <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent" />
     <CornerRadius x:Key="NavigationViewContentGridCornerRadius">0</CornerRadius>
@@ -41,6 +47,8 @@
       IsBackButtonVisible="Collapsed" PaneDisplayMode="Auto"
       Background="Transparent"
       HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+      PaneOpening="OnPaneOpening" PaneOpened="OnPaneOpened"
+      PaneClosing="OnPaneClosing" PaneClosed="OnPaneClosed"
       ItemInvoked="OnItemInvoked">
       <NavigationView.MenuItems>
         <NavigationViewItem Content="天气" Tag="home">

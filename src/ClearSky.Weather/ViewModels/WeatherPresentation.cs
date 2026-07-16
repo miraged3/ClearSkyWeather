@@ -46,10 +46,6 @@ public static class WeatherPresentation
         _ => WeekdayNames[(int)date.DayOfWeek],
     };
 
-    public static string GetHourLabel(DateTimeOffset forecastTime, DateOnly today)
-    {
-        var date = DateOnly.FromDateTime(forecastTime.DateTime);
-        var time = forecastTime.ToString("HH:mm", CultureInfo.InvariantCulture);
-        return date == today ? time : $"{GetDayLabel(date, today)} {time}";
-    }
+    public static string GetHourLabel(DateTimeOffset forecastTime) =>
+        forecastTime.ToString("HH:mm", CultureInfo.InvariantCulture);
 }

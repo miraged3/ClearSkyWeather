@@ -10,9 +10,22 @@
   HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
   HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
   Background="Transparent">
+  <Page.Resources>
+    <Style x:Key="OverlayTextStyle" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{ThemeResource AppOverlayForegroundBrush}" />
+    </Style>
+    <Style x:Key="OverlaySectionTitleStyle" TargetType="TextBlock"
+      BasedOn="{StaticResource SubtitleTextBlockStyle}">
+      <Setter Property="Foreground" Value="{ThemeResource AppOverlayForegroundBrush}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="CharacterSpacing" Value="40" />
+    </Style>
+  </Page.Resources>
+
   <ScrollViewer HorizontalContentAlignment="Stretch"
     HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
-    <Grid x:Name="RootLayout" MaxWidth="1100" Padding="20" HorizontalAlignment="Stretch">
+    <Grid x:Name="RootLayout" MaxWidth="1120" Padding="20,24,20,48"
+      HorizontalAlignment="Stretch">
       <VisualStateManager.VisualStateGroups>
         <VisualStateGroup>
           <VisualState x:Name="Narrow" />
@@ -21,199 +34,172 @@
               <AdaptiveTrigger MinWindowWidth="720" />
             </VisualState.StateTriggers>
             <VisualState.Setters>
-              <Setter Target="RootLayout.Padding" Value="32" />
-              <Setter Target="CurrentWeatherCard.Padding" Value="28" />
-              <Setter Target="CurrentTemperature.FontSize" Value="72" />
-              <Setter Target="CurrentWeatherIcon.Width" Value="112" />
-              <Setter Target="CurrentWeatherIcon.Height" Value="112" />
+              <Setter Target="RootLayout.Padding" Value="40,36,40,64" />
+              <Setter Target="HeroWeather.Padding" Value="8,24,8,32" />
+              <Setter Target="CurrentTemperature.FontSize" Value="92" />
+              <Setter Target="CurrentWeatherIcon.Width" Value="188" />
+              <Setter Target="CurrentWeatherIcon.Height" Value="188" />
+              <Setter Target="AqiColumn.Width" Value="180" />
+              <Setter Target="AirQualityAqi.FontSize" Value="64" />
             </VisualState.Setters>
           </VisualState>
         </VisualStateGroup>
       </VisualStateManager.VisualStateGroups>
 
-      <StackPanel Spacing="18">
+      <StackPanel x:Name="WeatherContent" Spacing="0">
+        <StackPanel.RenderTransform>
+          <TranslateTransform x:Name="WeatherContentTranslation" />
+        </StackPanel.RenderTransform>
         <Grid>
-          <StackPanel Spacing="2">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <StackPanel Spacing="3">
             <TextBlock Text="{x:Bind ViewModel.LocationName, Mode=OneWay}"
-              Style="{StaticResource TitleTextBlockStyle}"
-              Foreground="{ThemeResource AppOverlayForegroundBrush}" />
-            <StackPanel Orientation="Horizontal" Spacing="8">
+              Style="{StaticResource OverlayTextStyle}"
+              FontSize="28" FontWeight="SemiBold" />
+            <StackPanel Orientation="Horizontal" Spacing="10">
               <TextBlock Text="{x:Bind ViewModel.LocationContext, Mode=OneWay}"
-                FontSize="12" Opacity="0.75"
-                Foreground="{ThemeResource AppOverlayForegroundBrush}" />
+                Style="{StaticResource OverlayTextStyle}" FontSize="12" Opacity="0.72"
+                Visibility="{x:Bind ViewModel.LocationContextVisibility, Mode=OneWay}" />
+              <Rectangle Width="3" Height="3" RadiusX="2" RadiusY="2"
+                Fill="{ThemeResource AppOverlayForegroundBrush}" Opacity="0.56"
+                VerticalAlignment="Center"
+                Visibility="{x:Bind ViewModel.LocationContextVisibility, Mode=OneWay}" />
               <TextBlock Text="{x:Bind ViewModel.UpdatedAt, Mode=OneWay}"
-                FontSize="12" Opacity="0.75"
-                Foreground="{ThemeResource AppOverlayForegroundBrush}" />
+                Style="{StaticResource OverlayTextStyle}" FontSize="12" Opacity="0.72" />
             </StackPanel>
           </StackPanel>
+          <Button x:Name="RefreshButton" Grid.Column="1"
+            Width="36" Height="36" Padding="0"
+            Margin="12,0,0,0" VerticalAlignment="Top"
+            Background="Transparent" BorderThickness="0" Opacity="0.68"
+            Command="{x:Bind ViewModel.RefreshCommand}"
+            AutomationProperties.Name="刷新天气"
+            ToolTipService.ToolTip="刷新天气">
+            <Grid>
+              <FontIcon x:Name="RefreshIcon" Glyph="&#xE72C;" FontSize="15"
+                Foreground="{ThemeResource AppOverlayForegroundBrush}" />
+              <ProgressRing x:Name="RefreshProgressRing" Width="17" Height="17"
+                IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
+                Visibility="Collapsed"
+                Foreground="{ThemeResource AppOverlayForegroundBrush}" />
+            </Grid>
+          </Button>
         </Grid>
 
-        <Border x:Name="CurrentWeatherCard" Padding="20"
-          Background="{ThemeResource WeatherCardAcrylicBrush}"
-          CornerRadius="{StaticResource AppCardCornerRadius}">
-          <StackPanel Spacing="18">
-            <Grid ColumnSpacing="16">
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-              </Grid.ColumnDefinitions>
-              <StackPanel Spacing="6" VerticalAlignment="Center">
-                <TextBlock x:Name="CurrentTemperature"
-                  Text="{x:Bind ViewModel.Temperature, Mode=OneWay}"
-                  FontSize="60" FontWeight="SemiBold" />
-                <TextBlock Text="{x:Bind ViewModel.Condition, Mode=OneWay}"
-                  FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" />
-              </StackPanel>
-              <Grid x:Name="CurrentWeatherIcon" Grid.Column="1"
-                Width="88" Height="88"
-                VerticalAlignment="Center"
-                AutomationProperties.Name="{x:Bind ViewModel.CurrentIconDescription, Mode=OneWay}">
-                <Image Stretch="Uniform">
-                  <Image.Source>
-                    <SvgImageSource UriSource="{x:Bind ViewModel.CurrentIconSource, Mode=OneWay}" />
-                  </Image.Source>
-                </Image>
-                <AnimatedVisualPlayer x:Name="CurrentWeatherAnimation" AutoPlay="False">
-                  <AnimatedVisualPlayer.Source>
-                    <lottie:LottieVisualSource
-                      UriSource="{x:Bind ViewModel.CurrentAnimationSource, Mode=OneWay}" />
-                  </AnimatedVisualPlayer.Source>
-                </AnimatedVisualPlayer>
+        <Grid x:Name="HeroWeather" Padding="4,20,4,28" ColumnSpacing="16">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <StackPanel VerticalAlignment="Center" Spacing="0">
+            <TextBlock x:Name="CurrentTemperature"
+              Text="{x:Bind ViewModel.Temperature, Mode=OneWay}"
+              Style="{StaticResource OverlayTextStyle}"
+              FontSize="68" FontWeight="SemiBold" Margin="-3,2,0,0" />
+            <TextBlock Text="{x:Bind ViewModel.Condition, Mode=OneWay}"
+              Style="{StaticResource OverlayTextStyle}"
+              FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" />
+          </StackPanel>
+          <Grid x:Name="CurrentWeatherIcon" Grid.Column="1"
+            Width="118" Height="118" VerticalAlignment="Center"
+            AutomationProperties.Name="{x:Bind ViewModel.CurrentIconDescription, Mode=OneWay}">
+            <Image x:Name="CurrentWeatherStaticIcon" Stretch="Uniform">
+              <Image.Source>
+                <SvgImageSource UriSource="{x:Bind ViewModel.CurrentIconSource, Mode=OneWay}" />
+              </Image.Source>
+            </Image>
+            <AnimatedVisualPlayer x:Name="CurrentWeatherAnimation" AutoPlay="False">
+              <AnimatedVisualPlayer.Source>
+                <lottie:LottieVisualSource
+                  UriSource="{x:Bind ViewModel.CurrentAnimationSource, Mode=OneWay}" />
+              </AnimatedVisualPlayer.Source>
+            </AnimatedVisualPlayer>
+          </Grid>
+        </Grid>
+
+        <ScrollViewer Visibility="{x:Bind ViewModel.WeatherAlertsVisibility, Mode=OneWay}"
+          Margin="0,0,0,20"
+          HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Hidden"
+          VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
+          <ItemsControl ItemsSource="{x:Bind ViewModel.WeatherAlerts}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="local:WeatherAlertItem">
+                <Button Click="OnWeatherAlertClick" Margin="0,0,12,0" Padding="0,5"
+                  Background="Transparent" BorderThickness="0"
+                  AutomationProperties.Name="{x:Bind Headline}"
+                  ToolTipService.ToolTip="{x:Bind Headline}">
+                  <StackPanel Orientation="Horizontal" Spacing="7">
+                    <FontIcon Glyph="&#xE7BA;" FontSize="17"
+                      Foreground="{x:Bind ForegroundBrush}" />
+                    <TextBlock Text="{x:Bind TypeText}" FontSize="14"
+                      Foreground="{x:Bind ForegroundBrush}"
+                      FontWeight="SemiBold" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+
+        <Rectangle Height="1" Fill="{ThemeResource AppOverlayForegroundBrush}" Opacity="0.24" />
+
+        <ItemsRepeater ItemsSource="{x:Bind ViewModel.WeatherDetails}"
+          Visibility="{x:Bind ViewModel.WeatherDetailsVisibility, Mode=OneWay}"
+          Margin="0,18,0,20">
+          <ItemsRepeater.Layout>
+            <UniformGridLayout MinItemWidth="112" MinRowSpacing="16"
+              MinColumnSpacing="12" MaximumRowsOrColumns="3" ItemsStretch="Fill" />
+          </ItemsRepeater.Layout>
+          <ItemsRepeater.ItemTemplate>
+            <DataTemplate x:DataType="local:WeatherDetailItem">
+              <Grid MinHeight="52" ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="2" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Rectangle Fill="{ThemeResource AppOverlayForegroundBrush}" Opacity="0.38"
+                  VerticalAlignment="Stretch" />
+                <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                  <TextBlock Text="{x:Bind Label}" Style="{StaticResource OverlayTextStyle}"
+                    FontSize="11" CharacterSpacing="80" Opacity="0.62" />
+                  <TextBlock Text="{x:Bind Value}" Style="{StaticResource OverlayTextStyle}"
+                    FontSize="16" FontWeight="SemiBold" TextWrapping="NoWrap"
+                    TextTrimming="CharacterEllipsis"
+                    ToolTipService.ToolTip="{x:Bind Value}" />
+                </StackPanel>
               </Grid>
-            </Grid>
+            </DataTemplate>
+          </ItemsRepeater.ItemTemplate>
+        </ItemsRepeater>
 
-            <ScrollViewer Visibility="{x:Bind ViewModel.WeatherAlertsVisibility, Mode=OneWay}"
-              HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Hidden"
-              VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
-              <ItemsControl ItemsSource="{x:Bind ViewModel.WeatherAlerts}">
-                <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate>
-                    <StackPanel Orientation="Horizontal" />
-                  </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="local:WeatherAlertItem">
-                    <Button Click="OnWeatherAlertClick" Margin="0,0,8,0" Padding="8,4"
-                      Background="Transparent" BorderThickness="0" CornerRadius="8"
-                      AutomationProperties.Name="{x:Bind Headline}"
-                      ToolTipService.ToolTip="{x:Bind Headline}">
-                      <StackPanel Orientation="Horizontal" Spacing="7">
-                        <FontIcon Glyph="&#xE7BA;" FontSize="18"
-                          Foreground="{x:Bind ForegroundBrush}" />
-                        <TextBlock Text="{x:Bind TypeText}" FontSize="14"
-                          Foreground="{x:Bind ForegroundBrush}"
-                          FontWeight="SemiBold" VerticalAlignment="Center" />
-                      </StackPanel>
-                    </Button>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </ScrollViewer>
+        <InfoBar IsOpen="{x:Bind ViewModel.ErrorMessage, Mode=OneWay, Converter={StaticResource StringToBooleanConverter}}"
+          Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" Severity="Warning"
+          Margin="0,0,0,20" />
 
-            <ItemsRepeater ItemsSource="{x:Bind ViewModel.WeatherDetails}"
-              Visibility="{x:Bind ViewModel.WeatherDetailsVisibility, Mode=OneWay}">
-              <ItemsRepeater.Layout>
-                <UniformGridLayout MinItemWidth="140" MinRowSpacing="10"
-                  MinColumnSpacing="10" ItemsStretch="Fill" />
-              </ItemsRepeater.Layout>
-              <ItemsRepeater.ItemTemplate>
-                <DataTemplate x:DataType="local:WeatherDetailItem">
-                  <Border Padding="12"
-                    Background="{ThemeResource AppCardSecondaryBackgroundBrush}"
-                    CornerRadius="{StaticResource AppCardCornerRadius}">
-                    <StackPanel Spacing="3">
-                      <TextBlock Text="{x:Bind Label}" FontSize="12" Opacity="0.62" />
-                      <TextBlock Text="{x:Bind Value}" FontWeight="SemiBold"
-                        TextWrapping="Wrap" MaxLines="2" />
-                    </StackPanel>
-                  </Border>
-                </DataTemplate>
-              </ItemsRepeater.ItemTemplate>
-            </ItemsRepeater>
+        <Rectangle Height="1" Fill="{ThemeResource AppOverlayForegroundBrush}" Opacity="0.24" />
 
-            <ProgressRing IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
-              HorizontalAlignment="Left" AutomationProperties.Name="正在更新天气" />
-            <InfoBar IsOpen="{x:Bind ViewModel.ErrorMessage, Mode=OneWay, Converter={StaticResource StringToBooleanConverter}}"
-              Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" Severity="Warning" />
-          </StackPanel>
-        </Border>
-
-        <Border Visibility="{x:Bind ViewModel.AirQualityVisibility, Mode=OneWay}"
-          Padding="20" Background="{ThemeResource AppCardBackgroundBrush}"
-          CornerRadius="{StaticResource AppCardCornerRadius}">
-          <StackPanel Spacing="16">
-            <Grid ColumnSpacing="20">
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-              </Grid.ColumnDefinitions>
-              <StackPanel Spacing="2">
-                <TextBlock Text="空气质量" Style="{StaticResource SubtitleTextBlockStyle}" />
-                <TextBlock Text="AQI" Opacity="0.62" />
-                <TextBlock Text="{x:Bind ViewModel.AirQualityAqi, Mode=OneWay}"
-                  FontSize="42" FontWeight="SemiBold" />
-              </StackPanel>
-              <StackPanel Grid.Column="1" Spacing="5" VerticalAlignment="Center">
-                <TextBlock Text="{x:Bind ViewModel.AirQualityCategory, Mode=OneWay}"
-                  FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" />
-                <TextBlock Text="{x:Bind ViewModel.AirQualityPrimaryPollutant, Mode=OneWay}"
-                  Opacity="0.7" TextWrapping="Wrap" />
-                <TextBlock Text="{x:Bind ViewModel.AirQualityAdvice, Mode=OneWay}"
-                  TextWrapping="Wrap" MaxLines="3" />
-              </StackPanel>
-            </Grid>
-
-            <Grid ColumnSpacing="12">
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="*" />
-              </Grid.ColumnDefinitions>
-              <Border Padding="14" Background="{ThemeResource AppCardSecondaryBackgroundBrush}"
-                CornerRadius="{StaticResource AppCardCornerRadius}">
-                <StackPanel Spacing="3">
-                  <TextBlock Text="PM2.5" Opacity="0.68" />
-                  <TextBlock Text="{x:Bind ViewModel.Pm25Concentration, Mode=OneWay}"
-                    FontWeight="SemiBold" TextWrapping="Wrap" />
-                </StackPanel>
-              </Border>
-              <Border Grid.Column="1" Padding="14"
-                Background="{ThemeResource AppCardSecondaryBackgroundBrush}"
-                CornerRadius="{StaticResource AppCardCornerRadius}">
-                <StackPanel Spacing="3">
-                  <TextBlock Text="PM10" Opacity="0.68" />
-                  <TextBlock Text="{x:Bind ViewModel.Pm10Concentration, Mode=OneWay}"
-                    FontWeight="SemiBold" TextWrapping="Wrap" />
-                </StackPanel>
-              </Border>
-            </Grid>
-
-            <TextBlock Text="{x:Bind ViewModel.AirQualityMessage, Mode=OneWay}"
-              TextWrapping="Wrap" Foreground="{ThemeResource SystemFillColorCautionBrush}" />
-            <ItemsControl ItemsSource="{x:Bind ViewModel.AirQualityAttributions}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="local:AirQualityAttributionItem">
-                  <Grid>
-                    <TextBlock Text="{x:Bind Text}" Visibility="{x:Bind TextVisibility}"
-                      TextWrapping="Wrap" />
-                    <HyperlinkButton Content="{x:Bind Text}" NavigateUri="{x:Bind Uri}"
-                      Visibility="{x:Bind LinkVisibility}"
-                      Padding="0" HorizontalAlignment="Left" />
-                  </Grid>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </StackPanel>
-        </Border>
-
-        <Border Padding="20" Background="{ThemeResource AppCardBackgroundBrush}"
-          CornerRadius="{StaticResource AppCardCornerRadius}">
-          <StackPanel Spacing="14">
-            <StackPanel Spacing="2">
-              <TextBlock Text="逐小时预报" Style="{StaticResource SubtitleTextBlockStyle}" />
-              <TextBlock Text="未来 24 小时" FontSize="12" Opacity="0.58" />
-            </StackPanel>
-            <ScrollViewer HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Auto"
-              VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
+        <Grid Margin="0,24,0,12">
+          <TextBlock Text="逐小时预报" Style="{StaticResource OverlaySectionTitleStyle}" />
+        </Grid>
+        <ScrollViewer HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Hidden"
+          VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
+          <Grid x:Name="HourlyChartLayout" Height="110" Width="0" Margin="-15,8,-15,0"
+            HorizontalAlignment="Left">
+            <Canvas Height="46" Margin="0,48,0,0"
+              VerticalAlignment="Top" IsHitTestVisible="False">
+              <Polyline x:Name="HourlyTemperatureLine"
+                Stroke="{ThemeResource AppOverlayForegroundBrush}"
+                StrokeThickness="1.5" StrokeLineJoin="Round"
+                Opacity="0.72" />
+            </Canvas>
             <ItemsControl ItemsSource="{x:Bind ViewModel.HourlyForecasts}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
@@ -222,67 +208,292 @@
               </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="local:HourlyForecastItem">
-                  <Border MinWidth="104" Margin="0,0,8,0" Padding="12"
-                    Background="{ThemeResource AppCardSecondaryBackgroundBrush}"
-                    CornerRadius="{StaticResource AppCardCornerRadius}">
-                    <StackPanel Spacing="6" HorizontalAlignment="Center">
-                      <TextBlock Text="{x:Bind Time}" FontWeight="SemiBold"
-                        HorizontalAlignment="Center" />
-                      <Image Width="42" Height="42" Stretch="Uniform"
-                        HorizontalAlignment="Center"
-                        AutomationProperties.Name="{x:Bind IconDescription}">
-                        <Image.Source>
-                          <SvgImageSource UriSource="{x:Bind IconSource}" />
-                        </Image.Source>
-                      </Image>
-                      <TextBlock Text="{x:Bind Temperature}" FontSize="18" FontWeight="SemiBold"
-                        HorizontalAlignment="Center" />
-                      <TextBlock Text="{x:Bind Description}" Opacity="0.68"
-                        TextWrapping="Wrap" TextAlignment="Center" MaxWidth="92" />
-                    </StackPanel>
-                  </Border>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </ScrollViewer>
-          </StackPanel>
-        </Border>
-
-        <Border Padding="20" Background="{ThemeResource AppCardBackgroundBrush}"
-          CornerRadius="{StaticResource AppCardCornerRadius}">
-          <StackPanel Spacing="10">
-            <StackPanel Spacing="2">
-              <TextBlock Text="7 天预报" Style="{StaticResource SubtitleTextBlockStyle}" />
-              <TextBlock Text="未来一周" FontSize="12" Opacity="0.58" />
-            </StackPanel>
-            <ItemsControl ItemsSource="{x:Bind ViewModel.DailyForecasts}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="local:DailyForecastItem">
-                  <Grid Padding="8,10" ColumnSpacing="12">
-                    <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="60" />
-                      <ColumnDefinition Width="42" />
-                      <ColumnDefinition Width="*" />
-                      <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="{x:Bind Day}" FontWeight="SemiBold"
-                      VerticalAlignment="Center" />
-                    <Image Grid.Column="1" Width="36" Height="36" Stretch="Uniform"
+                  <Grid Width="60" Height="110">
+                    <Grid.RowDefinitions>
+                      <RowDefinition Height="16" />
+                      <RowDefinition Height="32" />
+                      <RowDefinition Height="46" />
+                      <RowDefinition Height="16" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="{x:Bind Time}" Style="{StaticResource OverlayTextStyle}"
+                      FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                    <Image Grid.Row="1" Width="30" Height="30" Stretch="Uniform"
+                      HorizontalAlignment="Center"
                       AutomationProperties.Name="{x:Bind IconDescription}">
-                        <Image.Source>
-                          <SvgImageSource UriSource="{x:Bind IconSource}" />
-                        </Image.Source>
+                      <Image.Source>
+                        <SvgImageSource UriSource="{x:Bind IconSource}" />
+                      </Image.Source>
                     </Image>
-                    <TextBlock Grid.Column="2" Text="{x:Bind Description}"
-                      TextWrapping="Wrap" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="3" Text="{x:Bind TemperatureRange}"
-                      FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <Grid Grid.Row="2">
+                      <TextBlock Text="{x:Bind Temperature}"
+                        Style="{StaticResource OverlayTextStyle}"
+                        FontSize="15" FontWeight="SemiBold"
+                        HorizontalAlignment="Center" VerticalAlignment="Top">
+                        <TextBlock.RenderTransform>
+                          <TranslateTransform Y="{x:Bind TemperatureLabelOffset}" />
+                        </TextBlock.RenderTransform>
+                      </TextBlock>
+                      <Ellipse Width="6" Height="6" VerticalAlignment="Top"
+                        HorizontalAlignment="Center"
+                        Fill="{ThemeResource AppOverlayForegroundBrush}">
+                        <Ellipse.RenderTransform>
+                          <TranslateTransform Y="{x:Bind ChartNodeOffset}" />
+                        </Ellipse.RenderTransform>
+                      </Ellipse>
+                    </Grid>
+                    <TextBlock Grid.Row="3" Text="{x:Bind Description}"
+                      Style="{StaticResource OverlayTextStyle}" FontSize="10" Opacity="0.62"
+                      TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                      TextAlignment="Center" HorizontalAlignment="Stretch"
+                      ToolTipService.ToolTip="{x:Bind Description}" />
                   </Grid>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
+          </Grid>
+        </ScrollViewer>
+
+        <Rectangle Height="1" Margin="0,24,0,0"
+          Fill="{ThemeResource AppOverlayForegroundBrush}" Opacity="0.24" />
+
+        <Grid Margin="0,28,0,10">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <TextBlock Text="七日预报" Style="{StaticResource OverlaySectionTitleStyle}" />
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="14"
+            VerticalAlignment="Center">
+            <Button Padding="0,2" Background="Transparent" BorderThickness="0"
+              Click="OnDailyListViewClick" AutomationProperties.Name="显示列表视图">
+              <StackPanel Spacing="3">
+                <TextBlock x:Name="DailyListModeLabel" Text="列表"
+                  Style="{StaticResource OverlayTextStyle}" FontSize="11"
+                  FontWeight="SemiBold" />
+                <Rectangle x:Name="DailyListModeIndicator" Height="2"
+                  Fill="{ThemeResource AppOverlayForegroundBrush}" />
+              </StackPanel>
+            </Button>
+            <Button Padding="0,2" Background="Transparent" BorderThickness="0"
+              Click="OnDailyChartViewClick" AutomationProperties.Name="显示折线视图">
+              <StackPanel Spacing="3">
+                <TextBlock x:Name="DailyChartModeLabel" Text="折线"
+                  Style="{StaticResource OverlayTextStyle}" FontSize="11" Opacity="0.52" />
+                <Rectangle x:Name="DailyChartModeIndicator" Height="2"
+                  Fill="{ThemeResource AppOverlayForegroundBrush}"
+                  Visibility="Collapsed" />
+              </StackPanel>
+            </Button>
           </StackPanel>
-        </Border>
+        </Grid>
+        <ItemsControl x:Name="DailyListView"
+          ItemsSource="{x:Bind ViewModel.DailyForecasts}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="local:DailyForecastItem">
+              <StackPanel>
+                <Grid Height="68" ColumnSpacing="10">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="54" />
+                    <ColumnDefinition Width="42" />
+                    <ColumnDefinition Width="70" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Text="{x:Bind Day}" Style="{StaticResource OverlayTextStyle}"
+                    FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"
+                    ToolTipService.ToolTip="{x:Bind Date}" />
+                  <Image Grid.Column="1" Width="36" Height="36" Stretch="Uniform"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    AutomationProperties.Name="{x:Bind IconDescription}">
+                    <Image.Source>
+                      <SvgImageSource UriSource="{x:Bind IconSource}" />
+                    </Image.Source>
+                  </Image>
+                  <TextBlock Grid.Column="2" Text="{x:Bind Description}"
+                    Style="{StaticResource OverlayTextStyle}"
+                    FontSize="12" Opacity="0.72" VerticalAlignment="Center"
+                    TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                    ToolTipService.ToolTip="{x:Bind Description}" />
+                  <Grid Grid.Column="3" MaxWidth="324" ColumnSpacing="10"
+                    HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="42" />
+                      <ColumnDefinition Width="*" MinWidth="72" MaxWidth="220" />
+                      <ColumnDefinition Width="42" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{x:Bind MinimumTemperature}"
+                      Style="{StaticResource OverlayTextStyle}"
+                      FontSize="16" FontWeight="SemiBold" Opacity="0.5"
+                      HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    <Grid Grid.Column="1" Height="10" VerticalAlignment="Center"
+                      ToolTipService.ToolTip="{x:Bind TemperatureRange}">
+                      <Border Height="5" CornerRadius="3"
+                        Background="{ThemeResource AppOverlayForegroundBrush}" Opacity="0.1" />
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="{x:Bind TemperatureBarLeadingWidth}" />
+                          <ColumnDefinition Width="{x:Bind TemperatureBarRangeWidth}" />
+                          <ColumnDefinition Width="{x:Bind TemperatureBarTrailingWidth}" />
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="1" Height="7" CornerRadius="4"
+                          Background="{x:Bind TemperatureBarBrush}" />
+                      </Grid>
+                      <Grid Visibility="{x:Bind CurrentTemperatureMarkerVisibility}">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="{x:Bind CurrentTemperatureLeadingWidth}" />
+                          <ColumnDefinition Width="Auto" />
+                          <ColumnDefinition Width="{x:Bind CurrentTemperatureTrailingWidth}" />
+                        </Grid.ColumnDefinitions>
+                        <Ellipse Grid.Column="1" Width="9" Height="9"
+                          Fill="{ThemeResource AppOverlayForegroundBrush}"
+                          Stroke="#CC20263D" StrokeThickness="2" />
+                      </Grid>
+                    </Grid>
+                    <TextBlock Grid.Column="2" Text="{x:Bind MaximumTemperature}"
+                      Style="{StaticResource OverlayTextStyle}"
+                      FontSize="16" FontWeight="SemiBold"
+                      HorizontalAlignment="Left" VerticalAlignment="Center" />
+                  </Grid>
+                </Grid>
+                <Rectangle Height="1" Fill="{ThemeResource AppOverlayForegroundBrush}"
+                  Opacity="0.14" Visibility="{x:Bind SeparatorVisibility}" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <Grid x:Name="DailyChartView" Height="150" Margin="-7,8,-7,0"
+          Visibility="Collapsed"
+          SizeChanged="OnDailyChartSizeChanged">
+          <Canvas Height="82" Margin="0,50,0,0"
+            VerticalAlignment="Top" IsHitTestVisible="False">
+            <Polyline x:Name="DailyMaximumTemperatureLine"
+              Stroke="{ThemeResource AppOverlayForegroundBrush}"
+              StrokeThickness="1.5" StrokeLineJoin="Round" Opacity="0.82" />
+            <Polyline x:Name="DailyMinimumTemperatureLine"
+              Stroke="{ThemeResource AppOverlayForegroundBrush}"
+              StrokeThickness="1.5" StrokeLineJoin="Round" Opacity="0.4" />
+          </Canvas>
+          <ItemsRepeater x:Name="DailyChartItems"
+            ItemsSource="{x:Bind ViewModel.DailyForecasts}"
+            ElementPrepared="OnDailyChartElementPrepared">
+            <ItemsRepeater.Layout>
+              <StackLayout Orientation="Horizontal" Spacing="0" />
+            </ItemsRepeater.Layout>
+            <ItemsRepeater.ItemTemplate>
+              <DataTemplate x:DataType="local:DailyForecastItem">
+                <Grid Height="150">
+                  <Grid.RowDefinitions>
+                    <RowDefinition Height="18" />
+                    <RowDefinition Height="32" />
+                    <RowDefinition Height="82" />
+                    <RowDefinition Height="18" />
+                  </Grid.RowDefinitions>
+                  <TextBlock Text="{x:Bind Day}" Style="{StaticResource OverlayTextStyle}"
+                    FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center"
+                    ToolTipService.ToolTip="{x:Bind Date}" />
+                  <Image Grid.Row="1" Width="30" Height="30" Stretch="Uniform"
+                    HorizontalAlignment="Center"
+                    AutomationProperties.Name="{x:Bind IconDescription}">
+                    <Image.Source>
+                      <SvgImageSource UriSource="{x:Bind IconSource}" />
+                    </Image.Source>
+                  </Image>
+                  <Grid Grid.Row="2">
+                    <TextBlock Text="{x:Bind MaximumTemperature}"
+                      Style="{StaticResource OverlayTextStyle}"
+                      FontSize="15" FontWeight="SemiBold"
+                      HorizontalAlignment="Center" VerticalAlignment="Top">
+                      <TextBlock.RenderTransform>
+                        <TranslateTransform Y="{x:Bind MaximumLabelOffset}" />
+                      </TextBlock.RenderTransform>
+                    </TextBlock>
+                    <Ellipse Width="6" Height="6" VerticalAlignment="Top"
+                      HorizontalAlignment="Center"
+                      Fill="{ThemeResource AppOverlayForegroundBrush}">
+                      <Ellipse.RenderTransform>
+                        <TranslateTransform Y="{x:Bind MaximumNodeOffset}" />
+                      </Ellipse.RenderTransform>
+                    </Ellipse>
+                    <TextBlock Text="{x:Bind MinimumTemperature}"
+                      Style="{StaticResource OverlayTextStyle}"
+                      FontSize="15" FontWeight="SemiBold" Opacity="0.64"
+                      HorizontalAlignment="Center" VerticalAlignment="Top">
+                      <TextBlock.RenderTransform>
+                        <TranslateTransform Y="{x:Bind MinimumLabelOffset}" />
+                      </TextBlock.RenderTransform>
+                    </TextBlock>
+                    <Ellipse Width="6" Height="6" VerticalAlignment="Top"
+                      HorizontalAlignment="Center" Opacity="0.6"
+                      Fill="{ThemeResource AppOverlayForegroundBrush}">
+                      <Ellipse.RenderTransform>
+                        <TranslateTransform Y="{x:Bind MinimumNodeOffset}" />
+                      </Ellipse.RenderTransform>
+                    </Ellipse>
+                  </Grid>
+                  <TextBlock Grid.Row="3" Text="{x:Bind Description}"
+                    Style="{StaticResource OverlayTextStyle}" FontSize="10" Opacity="0.62"
+                    TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                    TextAlignment="Center" HorizontalAlignment="Stretch"
+                    ToolTipService.ToolTip="{x:Bind Description}" />
+                </Grid>
+              </DataTemplate>
+            </ItemsRepeater.ItemTemplate>
+          </ItemsRepeater>
+        </Grid>
+
+        <Rectangle Height="1" Margin="0,30,0,0"
+          Fill="{ThemeResource AppOverlayForegroundBrush}" Opacity="0.24" />
+
+        <Grid Visibility="{x:Bind ViewModel.AirQualityVisibility, Mode=OneWay}"
+          Margin="0,24,0,30" ColumnSpacing="22">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="AqiColumn" Width="112" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <StackPanel Spacing="0">
+            <TextBlock Text="空气质量" Style="{StaticResource OverlayTextStyle}"
+              FontSize="11" FontWeight="SemiBold" CharacterSpacing="100" Opacity="0.64" />
+            <TextBlock x:Name="AirQualityAqi"
+              Text="{x:Bind ViewModel.AirQualityAqi, Mode=OneWay}"
+              Style="{StaticResource OverlayTextStyle}"
+              FontSize="50" FontWeight="SemiBold" />
+            <TextBlock Text="AQI" Style="{StaticResource OverlayTextStyle}"
+              FontSize="11" Opacity="0.6" />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Spacing="7" VerticalAlignment="Center">
+            <TextBlock Text="{x:Bind ViewModel.AirQualityCategory, Mode=OneWay}"
+              Style="{StaticResource OverlayTextStyle}"
+              FontSize="21" FontWeight="SemiBold" TextWrapping="Wrap" />
+            <TextBlock Text="{x:Bind ViewModel.AirQualityPrimaryPollutant, Mode=OneWay}"
+              Style="{StaticResource OverlayTextStyle}"
+              FontSize="12" Opacity="0.68" TextWrapping="Wrap" />
+            <TextBlock Text="{x:Bind ViewModel.AirQualityAdvice, Mode=OneWay}"
+              Style="{StaticResource OverlayTextStyle}"
+              Opacity="0.9" TextWrapping="Wrap" MaxLines="3" />
+            <Grid Margin="0,5,0,0" ColumnSpacing="24">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <StackPanel Spacing="2">
+                <TextBlock Text="PM2.5" Style="{StaticResource OverlayTextStyle}"
+                  FontSize="11" Opacity="0.58" />
+                <TextBlock Text="{x:Bind ViewModel.Pm25Concentration, Mode=OneWay}"
+                  Style="{StaticResource OverlayTextStyle}" FontWeight="SemiBold"
+                  TextWrapping="Wrap" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Spacing="2">
+                <TextBlock Text="PM10" Style="{StaticResource OverlayTextStyle}"
+                  FontSize="11" Opacity="0.58" />
+                <TextBlock Text="{x:Bind ViewModel.Pm10Concentration, Mode=OneWay}"
+                  Style="{StaticResource OverlayTextStyle}" FontWeight="SemiBold"
+                  TextWrapping="Wrap" />
+              </StackPanel>
+            </Grid>
+            <TextBlock Text="{x:Bind ViewModel.AirQualityMessage, Mode=OneWay}"
+              TextWrapping="Wrap" Foreground="{ThemeResource SystemFillColorCautionBrush}" />
+          </StackPanel>
+        </Grid>
       </StackPanel>
     </Grid>
   </ScrollViewer>

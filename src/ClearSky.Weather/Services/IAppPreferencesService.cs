@@ -9,10 +9,17 @@ public enum AppThemePreference
     Dark,
 }
 
+public enum DailyForecastViewMode
+{
+    List,
+    Chart,
+}
+
 public sealed record AppPreferences(
     TemperatureUnit TemperatureUnit = TemperatureUnit.Celsius,
     AppThemePreference Theme = AppThemePreference.System,
-    bool RefreshOnStartup = true);
+    bool RefreshOnStartup = true,
+    DailyForecastViewMode DailyForecastView = DailyForecastViewMode.List);
 
 public interface IAppPreferencesService
 {

@@ -14,16 +14,30 @@ namespace ClearSky.Weather.ViewModels;
 public partial class HomeViewModel(
     IWeatherFacade weatherFacade,
     IWeatherLocationStore locationStore,
+    IDeviceLocationService deviceLocationService,
     IWeatherAlertNotificationService alertNotificationService,
     IAppPreferencesService preferencesService) : ObservableObject
 {
     private static readonly WeatherLocation DefaultLocation = new("上海", 31.23, 121.47, "Asia/Shanghai");
+    private static readonly (double Temperature, Color Color)[] TemperatureColorStops =
+    [
+        (-20, Color.FromArgb(255, 97, 87, 217)),
+        (0, Color.FromArgb(255, 74, 131, 227)),
+        (10, Color.FromArgb(255, 67, 183, 212)),
+        (20, Color.FromArgb(255, 107, 197, 139)),
+        (25, Color.FromArgb(255, 232, 196, 79)),
+        (30, Color.FromArgb(255, 244, 154, 62)),
+        (40, Color.FromArgb(255, 235, 85, 78)),
+    ];
 
     [ObservableProperty]
     public partial string LocationName { get; set; } = DefaultLocation.DisplayName;
 
     [ObservableProperty]
     public partial string LocationContext { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial Visibility LocationContextVisibility { get; set; } = Visibility.Collapsed;
 
     [ObservableProperty]
     public partial string Temperature { get; set; } = "--°";
@@ -85,6 +99,9 @@ public partial class HomeViewModel(
     public partial string UpdatedAt { get; set; } = "尚未更新";
 
     [ObservableProperty]
+    public partial int WeatherDataVersion { get; set; }
+
+    [ObservableProperty]
     public partial string? ErrorMessage { get; set; }
 
     [ObservableProperty]
@@ -102,6 +119,21 @@ public partial class HomeViewModel(
     public ObservableCollection<WeatherAlertItem> WeatherAlerts { get; } = [];
 
     public ObservableCollection<WeatherAlertAttributionItem> WeatherAlertAttributions { get; } = [];
+
+    public bool IsDailyForecastChartView =>
+        preferencesService.Load().DailyForecastView == DailyForecastViewMode.Chart;
+
+    public void SaveDailyForecastView(bool showChart)
+    {
+        var viewMode = showChart
+            ? DailyForecastViewMode.Chart
+            : DailyForecastViewMode.List;
+        var preferences = preferencesService.Load();
+        if (preferences.DailyForecastView != viewMode)
+        {
+            preferencesService.Save(preferences with { DailyForecastView = viewMode });
+        }
+    }
 
     private bool CanRefresh() => !IsLoading;
 
@@ -123,8 +155,8 @@ public partial class HomeViewModel(
             ErrorMessage = null;
             var location = await locationStore.GetDefaultAsync(cancellationToken) ?? DefaultLocation;
             location = await ResolveLegacyDeviceLocationNameAsync(location, cancellationToken);
-            var query = new WeatherQuery(location, ForceRefresh: forceRefresh);
-            var cached = await weatherFacade.GetCachedWeatherAsync(query, cancellationToken);
+            var cachedQuery = new WeatherQuery(location, ForceRefresh: forceRefresh);
+            var cached = await weatherFacade.GetCachedWeatherAsync(cachedQuery, cancellationToken);
             if (cached is not null)
             {
                 ApplySnapshot(cached.Snapshot with { Location = location });
@@ -137,6 +169,8 @@ public partial class HomeViewModel(
                 return;
             }
 
+            location = await RefreshDeviceLocationAsync(location, cancellationToken);
+            var query = new WeatherQuery(location, ForceRefresh: forceRefresh);
             var result = await weatherFacade.GetWeatherAsync(query, cancellationToken);
             ApplySnapshot(result.Snapshot with { Location = location });
             ApplyAirQualityStatus(result.AirQualityStatus);
@@ -185,6 +219,67 @@ public partial class HomeViewModel(
 
         try
         {
+            var resolvedLocation = await ResolveDeviceLocationNameAsync(location, cancellationToken);
+            if (resolvedLocation != location)
+            {
+                await locationStore.SaveAndSetDefaultAsync(resolvedLocation, cancellationToken);
+            }
+
+            return resolvedLocation;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            return location;
+        }
+    }
+
+    private async Task<WeatherLocation> RefreshDeviceLocationAsync(
+        WeatherLocation location,
+        CancellationToken cancellationToken)
+    {
+        if (!location.IsDeviceLocation)
+        {
+            return location;
+        }
+
+        try
+        {
+            var result = await deviceLocationService.GetCurrentLocationAsync(cancellationToken);
+            if (result.Status != DeviceLocationStatus.Success || result.Location is null)
+            {
+                return location;
+            }
+
+            var detectedLocation = result.Location with
+            {
+                ProviderLocationId = null,
+                IsDeviceLocation = true,
+            };
+            var refreshedLocation = await ResolveDeviceLocationNameAsync(
+                detectedLocation, cancellationToken);
+            await locationStore.SaveAndSetDefaultAsync(refreshedLocation, cancellationToken);
+            return refreshedLocation;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            return location;
+        }
+    }
+
+    private async Task<WeatherLocation> ResolveDeviceLocationNameAsync(
+        WeatherLocation location,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
             var coordinates = string.Create(
                 CultureInfo.InvariantCulture,
                 $"{location.Longitude:0.00},{location.Latitude:0.00}");
@@ -195,13 +290,11 @@ public partial class HomeViewModel(
                 return location;
             }
 
-            var resolvedLocation = location with
+            return location with
             {
                 DisplayName = results[0].Location.DisplayName,
                 TimeZoneId = results[0].Location.TimeZoneId,
             };
-            await locationStore.SaveAndSetDefaultAsync(resolvedLocation, cancellationToken);
-            return resolvedLocation;
         }
         catch (OperationCanceledException)
         {
@@ -217,7 +310,11 @@ public partial class HomeViewModel(
     {
         var temperatureUnit = preferencesService.Load().TemperatureUnit;
         LocationName = snapshot.Location.DisplayName;
-        LocationContext = snapshot.Location.IsDeviceLocation ? "当前位置" : string.Empty;
+        var isDeviceLocation = snapshot.Location.IsDeviceLocation;
+        LocationContext = isDeviceLocation ? "当前位置" : string.Empty;
+        LocationContextVisibility = isDeviceLocation
+            ? Visibility.Visible
+            : Visibility.Collapsed;
         Temperature = TemperatureFormatter.Format(
             snapshot.Current.TemperatureCelsius, temperatureUnit);
         Condition = snapshot.Current.Description;
@@ -238,22 +335,58 @@ public partial class HomeViewModel(
         ApplyWeatherAlerts(snapshot.WeatherAlerts);
 
         var today = DateOnly.FromDateTime(snapshot.Current.ObservedAt.DateTime);
+        var hourlyForecasts = snapshot.Hourly.Take(24).ToArray();
+        var minimumHourlyTemperature = hourlyForecasts.Length == 0
+            ? 0
+            : hourlyForecasts.Min(item => item.TemperatureCelsius);
+        var maximumHourlyTemperature = hourlyForecasts.Length == 0
+            ? 0
+            : hourlyForecasts.Max(item => item.TemperatureCelsius);
+        var hourlyTemperatureRange = maximumHourlyTemperature - minimumHourlyTemperature;
+
         HourlyForecasts.Clear();
-        foreach (var forecast in snapshot.Hourly.Take(24))
+        foreach (var forecast in hourlyForecasts)
         {
+            var chartPointY = hourlyTemperatureRange < 0.1
+                ? 31.5
+                : 39 - ((forecast.TemperatureCelsius - minimumHourlyTemperature) /
+                    hourlyTemperatureRange * 15);
             HourlyForecasts.Add(new HourlyForecastItem(
-                WeatherPresentation.GetHourLabel(forecast.ForecastTime, today),
+                WeatherPresentation.GetHourLabel(forecast.ForecastTime),
                 forecast.Description,
                 TemperatureFormatter.Format(forecast.TemperatureCelsius, temperatureUnit),
                 WeatherPresentation.GetIconSource(
                     forecast.Condition,
                     WeatherPresentation.IsDaytime(forecast.ForecastTime)),
-                forecast.Description));
+                forecast.Description,
+                chartPointY));
         }
 
+        var dailyForecasts = snapshot.Daily.ToArray();
+        var minimumDailyTemperature = dailyForecasts.Length == 0
+            ? 0
+            : dailyForecasts.Min(item => item.MinimumTemperatureCelsius);
+        var maximumDailyTemperature = dailyForecasts.Length == 0
+            ? 0
+            : dailyForecasts.Max(item => item.MaximumTemperatureCelsius);
+        var dailyTemperatureRange = maximumDailyTemperature - minimumDailyTemperature;
+
         DailyForecasts.Clear();
-        foreach (var forecast in snapshot.Daily)
+        for (var index = 0; index < dailyForecasts.Length; index++)
         {
+            var forecast = dailyForecasts[index];
+            var maximumChartPointY = GetDailyChartPoint(forecast.MaximumTemperatureCelsius);
+            var minimumChartPointY = GetDailyChartPoint(forecast.MinimumTemperatureCelsius);
+            var (temperatureBarStart, temperatureBarSpan) = GetDailyTemperatureBar(
+                forecast.MinimumTemperatureCelsius,
+                forecast.MaximumTemperatureCelsius);
+            var currentTemperaturePosition = dailyTemperatureRange < 0.1
+                ? 0.5
+                : Math.Clamp(
+                    (snapshot.Current.TemperatureCelsius - minimumDailyTemperature) /
+                    dailyTemperatureRange,
+                    0,
+                    1);
             DailyForecasts.Add(new DailyForecastItem(
                 WeatherPresentation.GetDayLabel(forecast.Date, today),
                 forecast.Date.ToString("MM月dd日", CultureInfo.InvariantCulture),
@@ -262,8 +395,46 @@ public partial class HomeViewModel(
                     forecast.MinimumTemperatureCelsius,
                     forecast.MaximumTemperatureCelsius,
                     temperatureUnit),
+                TemperatureFormatter.Format(forecast.MinimumTemperatureCelsius, temperatureUnit),
+                TemperatureFormatter.Format(forecast.MaximumTemperatureCelsius, temperatureUnit),
                 WeatherPresentation.GetIconSource(forecast.Condition, isDaytime: true),
-                forecast.Description));
+                forecast.Description,
+                minimumChartPointY,
+                maximumChartPointY,
+                temperatureBarStart,
+                temperatureBarSpan,
+                GetTemperatureColor(forecast.MinimumTemperatureCelsius),
+                GetTemperatureColor(forecast.MaximumTemperatureCelsius),
+                currentTemperaturePosition,
+                forecast.Date == today ? Visibility.Visible : Visibility.Collapsed,
+                index == dailyForecasts.Length - 1
+                    ? Visibility.Collapsed
+                    : Visibility.Visible));
+        }
+
+        WeatherDataVersion++;
+
+        double GetDailyChartPoint(double temperature) => dailyTemperatureRange < 0.1
+            ? 41
+            : 56 - ((temperature - minimumDailyTemperature) / dailyTemperatureRange * 30);
+
+        (double Start, double Span) GetDailyTemperatureBar(double minimum, double maximum)
+        {
+            if (dailyTemperatureRange < 0.1)
+            {
+                return (0.25, 0.5);
+            }
+
+            var start = (minimum - minimumDailyTemperature) / dailyTemperatureRange;
+            var span = (maximum - minimum) / dailyTemperatureRange;
+            const double minimumVisibleSpan = 0.06;
+            if (span < minimumVisibleSpan)
+            {
+                start = Math.Clamp(start - ((minimumVisibleSpan - span) / 2), 0, 1 - minimumVisibleSpan);
+                span = minimumVisibleSpan;
+            }
+
+            return (start, span);
         }
     }
 
@@ -432,6 +603,37 @@ public partial class HomeViewModel(
             ? "--"
             : $"{pollutant.Concentration:0.#} {pollutant.Unit.Replace("m3", "m³", StringComparison.OrdinalIgnoreCase)}";
     }
+
+    private static Color GetTemperatureColor(double temperature)
+    {
+        if (temperature <= TemperatureColorStops[0].Temperature)
+        {
+            return TemperatureColorStops[0].Color;
+        }
+
+        for (var index = 1; index < TemperatureColorStops.Length; index++)
+        {
+            var upper = TemperatureColorStops[index];
+            if (temperature > upper.Temperature)
+            {
+                continue;
+            }
+
+            var lower = TemperatureColorStops[index - 1];
+            var progress = (temperature - lower.Temperature) /
+                (upper.Temperature - lower.Temperature);
+            return Color.FromArgb(
+                255,
+                Interpolate(lower.Color.R, upper.Color.R, progress),
+                Interpolate(lower.Color.G, upper.Color.G, progress),
+                Interpolate(lower.Color.B, upper.Color.B, progress));
+        }
+
+        return TemperatureColorStops[^1].Color;
+
+        static byte Interpolate(byte start, byte end, double progress) =>
+            (byte)Math.Round(start + ((end - start) * progress));
+    }
 }
 
 public sealed record HourlyForecastItem(
@@ -439,7 +641,13 @@ public sealed record HourlyForecastItem(
     string Description,
     string Temperature,
     Uri IconSource,
-    string IconDescription);
+    string IconDescription,
+    double ChartPointY)
+{
+    public double TemperatureLabelOffset => ChartPointY - 22;
+
+    public double ChartNodeOffset => ChartPointY - 3;
+}
 
 public sealed record WeatherDetailItem(string Label, string Value);
 
@@ -558,5 +766,51 @@ public sealed record DailyForecastItem(
     string Date,
     string Description,
     string TemperatureRange,
+    string MinimumTemperature,
+    string MaximumTemperature,
     Uri IconSource,
-    string IconDescription);
+    string IconDescription,
+    double MinimumChartPointY,
+    double MaximumChartPointY,
+    double TemperatureBarStart,
+    double TemperatureBarSpan,
+    Color TemperatureBarMinimumColor,
+    Color TemperatureBarMaximumColor,
+    double CurrentTemperaturePosition,
+    Visibility CurrentTemperatureMarkerVisibility,
+    Visibility SeparatorVisibility)
+{
+    public GridLength TemperatureBarLeadingWidth =>
+        new(TemperatureBarStart, GridUnitType.Star);
+
+    public GridLength TemperatureBarRangeWidth =>
+        new(TemperatureBarSpan, GridUnitType.Star);
+
+    public GridLength TemperatureBarTrailingWidth =>
+        new(Math.Max(0, 1 - TemperatureBarStart - TemperatureBarSpan), GridUnitType.Star);
+
+    public LinearGradientBrush TemperatureBarBrush => new()
+    {
+        StartPoint = new(0, 0.5),
+        EndPoint = new(1, 0.5),
+        GradientStops =
+        {
+            new GradientStop { Color = TemperatureBarMinimumColor, Offset = 0 },
+            new GradientStop { Color = TemperatureBarMaximumColor, Offset = 1 },
+        },
+    };
+
+    public GridLength CurrentTemperatureLeadingWidth =>
+        new(CurrentTemperaturePosition, GridUnitType.Star);
+
+    public GridLength CurrentTemperatureTrailingWidth =>
+        new(Math.Max(0, 1 - CurrentTemperaturePosition), GridUnitType.Star);
+
+    public double MinimumLabelOffset => MinimumChartPointY + 4;
+
+    public double MaximumLabelOffset => MaximumChartPointY - 22;
+
+    public double MinimumNodeOffset => MinimumChartPointY - 3;
+
+    public double MaximumNodeOffset => MaximumChartPointY - 3;
+}

@@ -34,14 +34,13 @@ public sealed class WeatherPresentationTests
     }
 
     [TestMethod]
-    public void HourLabelMarksForecastsAfterToday()
+    public void HourLabelAlwaysUsesCompactTime()
     {
-        var today = new DateOnly(2026, 7, 15);
         var tonight = new DateTimeOffset(2026, 7, 15, 23, 0, 0, TimeSpan.FromHours(8));
         var tomorrow = tonight.AddHours(2);
 
-        Assert.AreEqual("23:00", WeatherPresentation.GetHourLabel(tonight, today));
-        Assert.AreEqual("明天 01:00", WeatherPresentation.GetHourLabel(tomorrow, today));
+        Assert.AreEqual("23:00", WeatherPresentation.GetHourLabel(tonight));
+        Assert.AreEqual("01:00", WeatherPresentation.GetHourLabel(tomorrow));
     }
 
     private static string GetIconName(WeatherCondition condition, bool isDaytime) =>

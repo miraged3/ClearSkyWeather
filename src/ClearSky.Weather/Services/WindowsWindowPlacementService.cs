@@ -12,8 +12,8 @@ public sealed partial class WindowsWindowPlacementService : IWindowPlacementServ
     private const string WidthKey = "Window.NormalWidthDips";
     private const string HeightKey = "Window.NormalHeightDips";
     private const string MaximizedKey = "Window.WasMaximized";
-    private const double DefaultWidthDips = 1180;
-    private const double DefaultHeightDips = 760;
+    private const double DefaultWidthDips = 1000;
+    private const double DefaultHeightDips = 800;
     private const double MinimumWidthDips = 800;
     private const double MinimumHeightDips = 600;
 

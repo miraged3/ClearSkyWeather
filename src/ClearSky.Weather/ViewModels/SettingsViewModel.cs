@@ -103,17 +103,19 @@ public partial class SettingsViewModel : ObservableObject
             isQWeather ? "qweather" : "mock",
             qWeatherSettings,
             WeatherAlertNotificationsEnabled));
-        var preferences = new AppPreferences(
-            SelectedTemperatureUnitIndex == (int)TemperatureUnit.Fahrenheit
+        var preferences = _preferencesService.Load() with
+        {
+            TemperatureUnit = SelectedTemperatureUnitIndex == (int)TemperatureUnit.Fahrenheit
                 ? TemperatureUnit.Fahrenheit
                 : TemperatureUnit.Celsius,
-            SelectedThemeIndex switch
+            Theme = SelectedThemeIndex switch
             {
                 (int)AppThemePreference.Light => AppThemePreference.Light,
                 (int)AppThemePreference.Dark => AppThemePreference.Dark,
                 _ => AppThemePreference.System,
             },
-            RefreshOnStartup);
+            RefreshOnStartup = RefreshOnStartup,
+        };
         _preferencesService.Save(preferences);
         _themeService.Apply(preferences.Theme);
         BaseAddress = qWeatherSettings.BaseAddress;
