@@ -13,8 +13,16 @@ public sealed class CitiesViewModelTests
         var location = new WeatherLocation(
             "当前位置", 31.2345, 121.4567, "China Standard Time", null, true);
         var locationStore = new StubLocationStore();
+        var resolvedLocation = location with
+        {
+            DisplayName = "浦东新区",
+            TimeZoneId = "Asia/Shanghai",
+        };
         var viewModel = new CitiesViewModel(
-            new StubWeatherFacade(),
+            new StubWeatherFacade([
+                new LocationSearchResult(
+                    resolvedLocation, "浦东新区", "中国", "qweather"),
+            ]),
             locationStore,
             new StubDeviceLocationService(
                 new DeviceLocationResult(DeviceLocationStatus.Success, location)));
@@ -24,7 +32,7 @@ public sealed class CitiesViewModelTests
         await viewModel.LoadAsync();
         await viewModel.UseCurrentLocationCommand.ExecuteAsync(null);
 
-        Assert.AreEqual(location, locationStore.DefaultLocation);
+        Assert.AreEqual(resolvedLocation, locationStore.DefaultLocation);
         Assert.AreEqual("已切换到当前位置。", viewModel.StatusMessage);
         Assert.IsTrue(changed);
         Assert.HasCount(1, viewModel.SavedLocations);
@@ -112,7 +120,8 @@ public sealed class CitiesViewModelTests
         }
     }
 
-    private sealed class StubWeatherFacade : IWeatherFacade
+    private sealed class StubWeatherFacade(
+        IReadOnlyList<LocationSearchResult>? searchResults = null) : IWeatherFacade
     {
         public Task<WeatherCacheEntry?> GetCachedWeatherAsync(
             WeatherQuery query,
@@ -127,6 +136,6 @@ public sealed class CitiesViewModelTests
             string keyword,
             string language,
             CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<LocationSearchResult>>([]);
+            Task.FromResult(searchResults ?? []);
     }
 }

@@ -67,7 +67,7 @@ QWeatherHttpClient → QWeather DTO → QWeatherMapper → 领域模型
 ```
 
 - DTO 仅放在 `Infrastructure/Providers/QWeather/Dtos`，并用 `JsonPropertyName` 绑定供应商字段。
-- `QWeatherMapper` 将 `temp`、`feelsLike`、`windSpeed` 等字符串转换为带单位的数值/可空值；无效或缺失值应产生可诊断的映射错误，不能以 0 代替。
+- `QWeatherMapper` 将 `temp`、`feelsLike` 等必需字段转换为内部数值；风向、风速、降水量、气压、能见度、云量和露点映射为供应商无关的可选详情。缺失的可选字段不以 0 代替，界面自动隐藏对应项目。
 - 将 `icon`/`text` 映射到内部 `WeatherCondition`。UI 图标选择只使用内部枚举；保留供应商原始代码仅用于诊断或适配层。
 - 使用 `DateTimeOffset` 保存 API 时间；城市时区使用 IANA 时区标识。跨天预报按城市本地日期分组。
 - 空气质量优先选择响应中的当地标准 AQI（非 `qaqi` 项），映射 `aqiDisplay`、`category`、首要污染物、一般人群健康建议及污染物浓度；当当地标准缺失时才回退到响应中的首个指数。

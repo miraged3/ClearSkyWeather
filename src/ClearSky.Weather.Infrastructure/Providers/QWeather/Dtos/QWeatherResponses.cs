@@ -228,6 +228,33 @@ internal sealed class QWeatherNow
 
     [JsonPropertyName("humidity")]
     public string Humidity { get; init; } = string.Empty;
+
+    [JsonPropertyName("wind360")]
+    public string WindDirectionDegrees { get; init; } = string.Empty;
+
+    [JsonPropertyName("windDir")]
+    public string WindDirection { get; init; } = string.Empty;
+
+    [JsonPropertyName("windScale")]
+    public string WindScale { get; init; } = string.Empty;
+
+    [JsonPropertyName("windSpeed")]
+    public string WindSpeed { get; init; } = string.Empty;
+
+    [JsonPropertyName("precip")]
+    public string Precipitation { get; init; } = string.Empty;
+
+    [JsonPropertyName("pressure")]
+    public string Pressure { get; init; } = string.Empty;
+
+    [JsonPropertyName("vis")]
+    public string Visibility { get; init; } = string.Empty;
+
+    [JsonPropertyName("cloud")]
+    public string CloudCover { get; init; } = string.Empty;
+
+    [JsonPropertyName("dew")]
+    public string DewPoint { get; init; } = string.Empty;
 }
 
 internal sealed class QWeatherHourlyResponse

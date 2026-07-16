@@ -1,7 +1,19 @@
 namespace ClearSky.Weather.Core.Models;
 
 public sealed record CurrentWeather(DateTimeOffset ObservedAt, double TemperatureCelsius,
-    double FeelsLikeCelsius, int HumidityPercent, WeatherCondition Condition, string Description);
+    double FeelsLikeCelsius, int HumidityPercent, WeatherCondition Condition, string Description,
+    CurrentWeatherDetails? Details = null);
+
+public sealed record CurrentWeatherDetails(
+    string? WindDirection,
+    double? WindDirectionDegrees,
+    string? WindScale,
+    double? WindSpeedKilometersPerHour,
+    double? PrecipitationMillimeters,
+    double? PressureHectopascals,
+    double? VisibilityKilometers,
+    int? CloudCoverPercent,
+    double? DewPointCelsius);
 
 public sealed record HourlyForecast(DateTimeOffset ForecastTime, double TemperatureCelsius,
     WeatherCondition Condition, string Description);
@@ -34,6 +46,23 @@ public enum WeatherAlertSeverity
     Extreme,
 }
 
+public enum WeatherAlertKind
+{
+    Unknown,
+    Heat,
+    HeavyRain,
+    Hail,
+    Thunderstorm,
+    Wind,
+    TropicalCyclone,
+    ColdWave,
+    Snow,
+    Fog,
+    Haze,
+    Flood,
+    Fire,
+}
+
 public sealed record WeatherAlert(
     string Id,
     string Headline,
@@ -49,7 +78,8 @@ public sealed record WeatherAlert(
     string? Criteria,
     string? Instruction,
     string MessageType,
-    IReadOnlyList<string> Supersedes);
+    IReadOnlyList<string> Supersedes,
+    WeatherAlertKind Kind = WeatherAlertKind.Unknown);
 
 public sealed record WeatherAlertSet(
     DateTimeOffset FetchedAt,

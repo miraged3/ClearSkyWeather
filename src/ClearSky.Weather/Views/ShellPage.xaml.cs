@@ -1,8 +1,8 @@
+using ClearSky.Weather.Core.Models;
+using ClearSky.Weather.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
-using ClearSky.Weather.Core.Models;
-using ClearSky.Weather.ViewModels;
 
 namespace ClearSky.Weather.Views;
 

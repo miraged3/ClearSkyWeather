@@ -3,17 +3,39 @@
   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:local="using:ClearSky.Weather.ViewModels"
-  Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+  HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+  HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+  Background="Transparent">
   <ScrollViewer HorizontalContentAlignment="Stretch"
     HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
-    <StackPanel MaxWidth="820" Padding="32" Spacing="24" HorizontalAlignment="Stretch">
+    <Grid x:Name="RootLayout" Padding="20" HorizontalAlignment="Stretch">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" MaxWidth="1100" />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+      <VisualStateManager.VisualStateGroups>
+        <VisualStateGroup>
+          <VisualState x:Name="Narrow" />
+          <VisualState x:Name="Wide">
+            <VisualState.StateTriggers>
+              <AdaptiveTrigger MinWindowWidth="720" />
+            </VisualState.StateTriggers>
+            <VisualState.Setters>
+              <Setter Target="RootLayout.Padding" Value="32" />
+            </VisualState.Setters>
+          </VisualState>
+        </VisualStateGroup>
+      </VisualStateManager.VisualStateGroups>
+      <StackPanel Grid.Column="0" Spacing="24">
       <StackPanel Spacing="6">
-        <TextBlock Text="城市" Style="{StaticResource TitleTextBlockStyle}" />
-        <TextBlock Text="搜索城市并选择要查看的天气。" Opacity="0.72" />
+        <TextBlock Text="城市" Style="{StaticResource TitleTextBlockStyle}"
+          Foreground="{ThemeResource AppOverlayForegroundBrush}" />
+        <TextBlock Text="搜索城市并选择要查看的天气。" Opacity="0.75"
+          Foreground="{ThemeResource AppOverlayForegroundBrush}" />
       </StackPanel>
 
-      <Border Padding="20" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-        CornerRadius="12">
+      <Border Padding="20" Background="{ThemeResource AppCardBackgroundBrush}"
+        CornerRadius="{StaticResource AppCardCornerRadius}">
         <StackPanel Spacing="12">
           <StackPanel Spacing="4">
             <TextBlock Text="当前位置" FontWeight="SemiBold" />
@@ -42,11 +64,14 @@
 
       <ProgressRing IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}"
         HorizontalAlignment="Left" />
-      <TextBlock Text="{x:Bind ViewModel.StatusMessage, Mode=OneWay}" TextWrapping="Wrap" />
+      <TextBlock Text="{x:Bind ViewModel.StatusMessage, Mode=OneWay}" TextWrapping="Wrap"
+        Foreground="{ThemeResource AppOverlayForegroundBrush}" />
 
       <StackPanel Spacing="12">
-        <TextBlock Text="搜索结果" Style="{StaticResource SubtitleTextBlockStyle}" />
+        <TextBlock Text="搜索结果" Style="{StaticResource SubtitleTextBlockStyle}"
+          Foreground="{ThemeResource AppOverlayForegroundBrush}" />
         <ListView ItemsSource="{x:Bind ViewModel.SearchResults}"
+          Foreground="{ThemeResource AppOverlayForegroundBrush}"
           IsItemClickEnabled="True" ItemClick="OnSearchResultClick"
           SelectionMode="None">
           <ListView.ItemTemplate>
@@ -68,8 +93,10 @@
       </StackPanel>
 
       <StackPanel Spacing="12">
-        <TextBlock Text="已保存" Style="{StaticResource SubtitleTextBlockStyle}" />
+        <TextBlock Text="已保存" Style="{StaticResource SubtitleTextBlockStyle}"
+          Foreground="{ThemeResource AppOverlayForegroundBrush}" />
         <ListView ItemsSource="{x:Bind ViewModel.SavedLocations}"
+          Foreground="{ThemeResource AppOverlayForegroundBrush}"
           IsItemClickEnabled="True" ItemClick="OnSavedLocationClick"
           SelectionMode="None">
           <ListView.ItemTemplate>
@@ -90,6 +117,7 @@
           </ListView.ItemTemplate>
         </ListView>
       </StackPanel>
-    </StackPanel>
+      </StackPanel>
+    </Grid>
   </ScrollViewer>
 </Page>

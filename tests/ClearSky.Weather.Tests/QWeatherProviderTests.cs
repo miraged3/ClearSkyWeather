@@ -46,6 +46,16 @@ public sealed class QWeatherProviderTests
         Assert.AreEqual("qweather", result.ProviderId);
         Assert.AreEqual(26d, result.Current.TemperatureCelsius);
         Assert.AreEqual(WeatherCondition.PartlyCloudy, result.Current.Condition);
+        Assert.IsNotNull(result.Current.Details);
+        Assert.AreEqual("东南风", result.Current.Details.WindDirection);
+        Assert.AreEqual(123d, result.Current.Details.WindDirectionDegrees);
+        Assert.AreEqual("1", result.Current.Details.WindScale);
+        Assert.AreEqual(3d, result.Current.Details.WindSpeedKilometersPerHour);
+        Assert.AreEqual(0d, result.Current.Details.PrecipitationMillimeters);
+        Assert.AreEqual(1003d, result.Current.Details.PressureHectopascals);
+        Assert.AreEqual(16d, result.Current.Details.VisibilityKilometers);
+        Assert.AreEqual(10, result.Current.Details.CloudCoverPercent);
+        Assert.AreEqual(21d, result.Current.Details.DewPointCelsius);
         Assert.AreEqual(2, result.Hourly.Count);
         Assert.AreEqual(2, result.Daily.Count);
         Assert.AreEqual(3, handler.RequestCount);
@@ -136,6 +146,7 @@ public sealed class QWeatherProviderTests
         Assert.HasCount(1, result.Alerts);
         Assert.AreEqual("alert-new", result.Alerts[0].Id);
         Assert.AreEqual(WeatherAlertSeverity.Minor, result.Alerts[0].Severity);
+        Assert.AreEqual(WeatherAlertKind.Wind, result.Alerts[0].Kind);
         Assert.AreEqual("update", result.Alerts[0].MessageType);
         Assert.AreEqual("alert-old", result.Alerts[0].Supersedes[0]);
         Assert.HasCount(2, result.Attributions);
@@ -201,7 +212,16 @@ public sealed class QWeatherProviderTests
                 "feelsLike": "28",
                 "icon": "101",
                 "text": "多云",
-                "humidity": "72"
+                "humidity": "72",
+                "wind360": "123",
+                "windDir": "东南风",
+                "windScale": "1",
+                "windSpeed": "3",
+                "precip": "0.0",
+                "pressure": "1003",
+                "vis": "16",
+                "cloud": "10",
+                "dew": "21"
               }
             }
             """;

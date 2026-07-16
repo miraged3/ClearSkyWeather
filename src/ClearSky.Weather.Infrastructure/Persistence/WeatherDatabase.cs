@@ -13,7 +13,7 @@ public sealed class WeatherDatabase(string databasePath) :
     IWeatherAlertsStore,
     IWeatherAlertNotificationStore
 {
-    private const int WeatherModelVersion = 1;
+    private const int WeatherModelVersion = 2;
     private const int AirQualityModelVersion = 2;
     private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web);
 

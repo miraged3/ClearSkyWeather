@@ -2,17 +2,40 @@
   x:Class="ClearSky.Weather.Views.SettingsPage"
   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-  Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+  HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+  HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+  Background="Transparent">
   <ScrollViewer HorizontalContentAlignment="Stretch"
     HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
-    <StackPanel MaxWidth="720" Padding="32" Spacing="24" HorizontalAlignment="Stretch">
+    <Grid x:Name="RootLayout" Padding="20" HorizontalAlignment="Stretch">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" MaxWidth="1100" />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+      <VisualStateManager.VisualStateGroups>
+        <VisualStateGroup>
+          <VisualState x:Name="Narrow" />
+          <VisualState x:Name="Wide">
+            <VisualState.StateTriggers>
+              <AdaptiveTrigger MinWindowWidth="720" />
+            </VisualState.StateTriggers>
+            <VisualState.Setters>
+              <Setter Target="RootLayout.Padding" Value="32" />
+            </VisualState.Setters>
+          </VisualState>
+        </VisualStateGroup>
+      </VisualStateManager.VisualStateGroups>
+      <StackPanel Grid.Column="0" Spacing="24">
       <StackPanel Spacing="6">
-        <TextBlock Text="设置" Style="{StaticResource TitleTextBlockStyle}" />
-        <TextBlock Text="设置天气服务、显示方式和通知。" Opacity="0.72" />
+        <TextBlock Text="设置" Style="{StaticResource TitleTextBlockStyle}"
+          Foreground="{ThemeResource AppOverlayForegroundBrush}" />
+        <TextBlock Text="设置天气服务、显示方式和通知。" Opacity="0.75"
+          Foreground="{ThemeResource AppOverlayForegroundBrush}" />
       </StackPanel>
 
       <StackPanel Spacing="8">
-        <TextBlock Text="天气服务" FontWeight="SemiBold" />
+        <TextBlock Text="天气服务" FontWeight="SemiBold"
+          Foreground="{ThemeResource AppOverlayForegroundBrush}" />
         <ComboBox SelectedIndex="{x:Bind ViewModel.SelectedProviderIndex, Mode=TwoWay}"
           HorizontalAlignment="Stretch">
           <ComboBoxItem Content="示例天气" />
@@ -20,8 +43,8 @@
         </ComboBox>
       </StackPanel>
 
-      <Border Padding="20" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-        CornerRadius="12">
+      <Border Padding="20" Background="{ThemeResource AppCardBackgroundBrush}"
+        CornerRadius="{StaticResource AppCardCornerRadius}">
         <ContentControl IsEnabled="{x:Bind ViewModel.IsQWeatherSelected, Mode=OneWay}">
         <StackPanel Spacing="16">
           <TextBlock Text="和风天气" Style="{StaticResource SubtitleTextBlockStyle}" />
@@ -41,8 +64,8 @@
         </ContentControl>
       </Border>
 
-      <Border Padding="20" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-        CornerRadius="12">
+      <Border Padding="20" Background="{ThemeResource AppCardBackgroundBrush}"
+        CornerRadius="{StaticResource AppCardCornerRadius}">
         <StackPanel Spacing="16">
           <TextBlock Text="显示与更新" Style="{StaticResource SubtitleTextBlockStyle}" />
 
@@ -70,8 +93,8 @@
         </StackPanel>
       </Border>
 
-      <Border Padding="20" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-        CornerRadius="12">
+      <Border Padding="20" Background="{ThemeResource AppCardBackgroundBrush}"
+        CornerRadius="{StaticResource AppCardCornerRadius}">
         <StackPanel Spacing="10">
           <ToggleSwitch Header="天气预警通知"
             IsOn="{x:Bind ViewModel.WeatherAlertNotificationsEnabled, Mode=TwoWay}" />
@@ -84,8 +107,10 @@
 
       <StackPanel Orientation="Horizontal" Spacing="16">
         <Button Content="保存设置" Command="{x:Bind ViewModel.SaveCommand}" Style="{StaticResource AccentButtonStyle}" />
-        <TextBlock Text="{x:Bind ViewModel.StatusMessage, Mode=OneWay}" VerticalAlignment="Center" />
+        <TextBlock Text="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
+          Foreground="{ThemeResource AppOverlayForegroundBrush}" VerticalAlignment="Center" />
       </StackPanel>
-    </StackPanel>
+      </StackPanel>
+    </Grid>
   </ScrollViewer>
 </Page>

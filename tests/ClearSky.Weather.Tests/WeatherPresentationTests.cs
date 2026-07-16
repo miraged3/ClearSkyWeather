@@ -10,12 +10,16 @@ public sealed class WeatherPresentationTests
     [TestMethod]
     public void WeatherIconsDistinguishDayNightAndConditions()
     {
-        Assert.AreEqual("☀", WeatherPresentation.GetIconGlyph(WeatherCondition.Clear, true));
-        Assert.AreEqual("☾", WeatherPresentation.GetIconGlyph(WeatherCondition.Clear, false));
-        Assert.AreEqual("☂", WeatherPresentation.GetIconGlyph(WeatherCondition.Rain, true));
+        Assert.AreEqual("clear-day.svg", GetIconName(WeatherCondition.Clear, true));
+        Assert.AreEqual("clear-night.svg", GetIconName(WeatherCondition.Clear, false));
+        Assert.AreEqual("rain.svg", GetIconName(WeatherCondition.Rain, true));
         Assert.AreNotEqual(
-            WeatherPresentation.GetIconGlyph(WeatherCondition.PartlyCloudy, true),
-            WeatherPresentation.GetIconGlyph(WeatherCondition.PartlyCloudy, false));
+            GetIconName(WeatherCondition.PartlyCloudy, true),
+            GetIconName(WeatherCondition.PartlyCloudy, false));
+        Assert.AreEqual(
+            "thunderstorms.json",
+            Path.GetFileName(WeatherPresentation.GetAnimationSource(
+                WeatherCondition.Thunderstorm, true).AbsolutePath));
     }
 
     [TestMethod]
@@ -39,4 +43,7 @@ public sealed class WeatherPresentationTests
         Assert.AreEqual("23:00", WeatherPresentation.GetHourLabel(tonight, today));
         Assert.AreEqual("明天 01:00", WeatherPresentation.GetHourLabel(tomorrow, today));
     }
+
+    private static string GetIconName(WeatherCondition condition, bool isDaytime) =>
+        Path.GetFileName(WeatherPresentation.GetIconSource(condition, isDaytime).AbsolutePath);
 }

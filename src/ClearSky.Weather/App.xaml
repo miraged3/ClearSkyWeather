@@ -8,8 +8,19 @@
       <ResourceDictionary.MergedDictionaries>
         <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
       </ResourceDictionary.MergedDictionaries>
+      <StaticResource x:Key="AppCardBackgroundBrush"
+        ResourceKey="AcrylicInAppFillColorBaseBrush" />
+      <StaticResource x:Key="AppCardSecondaryBackgroundBrush"
+        ResourceKey="AcrylicInAppFillColorDefaultBrush" />
+      <CornerRadius x:Key="AppCardCornerRadius">8</CornerRadius>
+      <AcrylicBrush x:Key="WeatherCardAcrylicBrush"
+        TintColor="Transparent"
+        TintOpacity="0"
+        TintLuminosityOpacity="0"
+        FallbackColor="Transparent" />
+      <SolidColorBrush x:Key="AppOverlayForegroundBrush" Color="White" />
+      <SolidColorBrush x:Key="AppOverlayForegroundMutedBrush" Color="#BFFFFFFF" />
       <converters:StringToBooleanConverter x:Key="StringToBooleanConverter" />
     </ResourceDictionary>
   </Application.Resources>
 </Application>
-

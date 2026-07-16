@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using ClearSky.Weather.Core.Models;
 using ClearSky.Weather.Core.Providers;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -69,8 +70,10 @@ public partial class CitiesViewModel(
                 return;
             }
 
-            await locationStore.SaveAndSetDefaultAsync(result.Location, cancellationToken);
-            _defaultLocation = result.Location;
+            var resolvedLocation = await ResolveDeviceLocationNameAsync(
+                result.Location, cancellationToken);
+            await locationStore.SaveAndSetDefaultAsync(resolvedLocation, cancellationToken);
+            _defaultLocation = resolvedLocation;
             StatusMessage = "已切换到当前位置。";
             await ReloadSavedLocationsAsync(cancellationToken);
             CurrentLocationChanged?.Invoke(this, EventArgs.Empty);
@@ -86,6 +89,38 @@ public partial class CitiesViewModel(
         {
             IsLocating = false;
         }
+    }
+
+    private async Task<WeatherLocation> ResolveDeviceLocationNameAsync(
+        WeatherLocation location,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var coordinates = string.Create(
+                CultureInfo.InvariantCulture,
+                $"{location.Longitude:0.00},{location.Latitude:0.00}");
+            var results = await weatherFacade.SearchLocationsAsync(
+                coordinates, "zh", cancellationToken);
+            var match = results.Count > 0 ? results[0] : null;
+            if (match is not null && !string.IsNullOrWhiteSpace(match.Location.DisplayName))
+            {
+                return location with
+                {
+                    DisplayName = match.Location.DisplayName,
+                    TimeZoneId = match.Location.TimeZoneId,
+                };
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+        }
+
+        return location;
     }
 
     [RelayCommand(CanExecute = nameof(CanSearch), IncludeCancelCommand = true)]

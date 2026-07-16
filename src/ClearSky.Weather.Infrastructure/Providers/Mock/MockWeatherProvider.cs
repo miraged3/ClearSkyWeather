@@ -54,7 +54,8 @@ public sealed class MockWeatherProvider : IWeatherProvider
                     null,
                     "关好门窗，远离临时搭建物和高空悬挂物。",
                     "alert",
-                    []),
+                    [],
+                    WeatherAlertKind.Wind),
             ]
             : [];
         return Task.FromResult<WeatherAlertSet?>(new WeatherAlertSet(
@@ -99,7 +100,9 @@ public sealed class MockWeatherProvider : IWeatherProvider
                 offset == 2 ? "阵雨" : "晴间多云"))
             .ToArray();
         return Task.FromResult(new WeatherSnapshot(ProviderId, query.Location, now,
-            new CurrentWeather(now.AddMinutes(-8), 26, 27, 58, WeatherCondition.PartlyCloudy, "晴间多云"),
+            new CurrentWeather(
+                now.AddMinutes(-8), 26, 27, 58, WeatherCondition.PartlyCloudy, "晴间多云",
+                new CurrentWeatherDetails("东南风", 135, "3", 14, 0, 1008, 18, 35, 17)),
             hourly, daily));
     }
 

@@ -180,7 +180,17 @@ public sealed class QWeatherProvider(
                 ParseDouble(now.FeelsLike, "now.feelsLike"),
                 ParseInt32(now.Humidity, "now.humidity"),
                 MapCondition(now.Icon),
-                now.Text),
+                now.Text,
+                new CurrentWeatherDetails(
+                    NormalizeOptionalText(now.WindDirection),
+                    ParseNullableDouble(now.WindDirectionDegrees),
+                    NormalizeOptionalText(now.WindScale),
+                    ParseNullableDouble(now.WindSpeed),
+                    ParseNullableDouble(now.Precipitation),
+                    ParseNullableDouble(now.Pressure),
+                    ParseNullableDouble(now.Visibility),
+                    ParseNullableInt32(now.CloudCover),
+                    ParseNullableDouble(now.DewPoint))),
             hourlyResponse.Hourly.Select(MapHourly).ToArray(),
             dailyResponse.Daily.Select(MapDaily).ToArray());
     }
@@ -262,7 +272,66 @@ public sealed class QWeatherProvider(
         string.IsNullOrWhiteSpace(item.Criteria) ? null : item.Criteria,
         string.IsNullOrWhiteSpace(item.Instruction) ? null : item.Instruction,
         item.MessageType.Code,
-        item.MessageType.Supersedes);
+        item.MessageType.Supersedes,
+        MapAlertKind(item.EventType.Name));
+
+    private static WeatherAlertKind MapAlertKind(string eventName)
+    {
+        var name = eventName.Trim().ToLowerInvariant();
+        if (ContainsAny(name, "台风", "热带气旋", "飓风", "typhoon", "cyclone", "hurricane"))
+        {
+            return WeatherAlertKind.TropicalCyclone;
+        }
+        if (ContainsAny(name, "高温", "酷热", "heat", "hot temperature"))
+        {
+            return WeatherAlertKind.Heat;
+        }
+        if (ContainsAny(name, "暴雨", "强降雨", "rainstorm", "heavy rain"))
+        {
+            return WeatherAlertKind.HeavyRain;
+        }
+        if (ContainsAny(name, "冰雹", "hail"))
+        {
+            return WeatherAlertKind.Hail;
+        }
+        if (ContainsAny(name, "雷暴", "雷电", "thunderstorm", "lightning"))
+        {
+            return WeatherAlertKind.Thunderstorm;
+        }
+        if (ContainsAny(name, "大风", "强风", "烈风", "gale", "strong wind", "wind"))
+        {
+            return WeatherAlertKind.Wind;
+        }
+        if (ContainsAny(name, "寒潮", "低温", "霜冻", "冰冻", "cold wave", "freeze", "frost"))
+        {
+            return WeatherAlertKind.ColdWave;
+        }
+        if (ContainsAny(name, "暴雪", "大雪", "blizzard", "heavy snow", "snow"))
+        {
+            return WeatherAlertKind.Snow;
+        }
+        if (ContainsAny(name, "大雾", "浓雾", "fog", "mist"))
+        {
+            return WeatherAlertKind.Fog;
+        }
+        if (ContainsAny(name, "霾", "沙尘", "扬沙", "haze", "sandstorm", "dust"))
+        {
+            return WeatherAlertKind.Haze;
+        }
+        if (ContainsAny(name, "洪水", "内涝", "山洪", "flood"))
+        {
+            return WeatherAlertKind.Flood;
+        }
+        if (ContainsAny(name, "火险", "野火", "森林火灾", "wildfire", "fire weather"))
+        {
+            return WeatherAlertKind.Fire;
+        }
+
+        return WeatherAlertKind.Unknown;
+    }
+
+    private static bool ContainsAny(string value, params string[] candidates) =>
+        candidates.Any(candidate => value.Contains(candidate, StringComparison.Ordinal));
 
     private static WeatherAlertSeverity MapAlertSeverity(string severity) => severity.ToLowerInvariant() switch
     {
@@ -296,6 +365,19 @@ public sealed class QWeatherProvider(
         int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var result)
             ? result
             : throw new QWeatherException($"和风天气字段 {fieldName} 不是有效整数。");
+
+    private static double? ParseNullableDouble(string? value) =>
+        double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var result)
+            ? result
+            : null;
+
+    private static int? ParseNullableInt32(string? value) =>
+        int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var result)
+            ? result
+            : null;
+
+    private static string? NormalizeOptionalText(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static DateTimeOffset ParseDateTimeOffset(string value, string fieldName) =>
         DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var result)

@@ -137,7 +137,9 @@ public sealed class WeatherDatabaseTests
                 "qweather",
                 location,
                 now,
-                new CurrentWeather(now, 26, 28, 72, WeatherCondition.PartlyCloudy, "多云"),
+                new CurrentWeather(
+                    now, 26, 28, 72, WeatherCondition.PartlyCloudy, "多云",
+                    new CurrentWeatherDetails("东南风", 135, "3", 14, 0, 1008, 18, 35, 17)),
                 [new HourlyForecast(now.AddHours(1), 25, WeatherCondition.Cloudy, "多云")],
                 [new DailyForecast(DateOnly.FromDateTime(now.Date), 23, 30, WeatherCondition.Cloudy, "多云")]);
 
@@ -147,9 +149,53 @@ public sealed class WeatherDatabaseTests
             var otherProvider = await database.GetAsync(location, "mock");
             Assert.IsNotNull(cached);
             Assert.AreEqual(26, cached.Snapshot.Current.TemperatureCelsius);
+            Assert.AreEqual(14, cached.Snapshot.Current.Details?.WindSpeedKilometersPerHour);
+            Assert.AreEqual(17, cached.Snapshot.Current.Details?.DewPointCelsius);
             Assert.HasCount(1, cached.Snapshot.Hourly);
             Assert.HasCount(1, cached.Snapshot.Daily);
             Assert.IsNull(otherProvider);
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            if (File.Exists(databasePath))
+            {
+                File.Delete(databasePath);
+            }
+        }
+    }
+
+    [TestMethod]
+    public async Task LegacyWeatherCacheIsIgnoredAfterModelUpgrade()
+    {
+        var databasePath = Path.Combine(Path.GetTempPath(), $"clearsky-{Guid.NewGuid():N}.db");
+        try
+        {
+            var database = new WeatherDatabase(databasePath);
+            await database.InitializeAsync();
+            await using (var connection = new SqliteConnection($"Data Source={databasePath}"))
+            {
+                await connection.OpenAsync();
+                await using var command = connection.CreateCommand();
+                command.CommandText = """
+                    INSERT INTO weather_snapshots (
+                        city_key, provider_id, fetched_at, expires_at, model_version, payload_json)
+                    VALUES ($cityKey, 'qweather', $now, $expiresAt, 1, '{}');
+                    """;
+                command.Parameters.AddWithValue("$cityKey", "31.230000,121.470000");
+                command.Parameters.AddWithValue(
+                    "$now", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
+                command.Parameters.AddWithValue(
+                    "$expiresAt",
+                    DateTimeOffset.UtcNow.AddMinutes(30).ToString("O", CultureInfo.InvariantCulture));
+                await command.ExecuteNonQueryAsync();
+            }
+
+            var cached = await database.GetAsync(
+                new WeatherLocation("上海", 31.23, 121.47, "Asia/Shanghai"),
+                "qweather");
+
+            Assert.IsNull(cached);
         }
         finally
         {

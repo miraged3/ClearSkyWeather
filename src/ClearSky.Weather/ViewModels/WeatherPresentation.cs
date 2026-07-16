@@ -5,20 +5,36 @@ namespace ClearSky.Weather.ViewModels;
 
 public static class WeatherPresentation
 {
+    private const string MeteoconsRoot = "ms-appx:///Assets/Meteocons/";
+    private const string MeteoconsLottieRoot = MeteoconsRoot + "Lottie/";
+
     private static readonly string[] WeekdayNames =
         ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 
-    public static string GetIconGlyph(WeatherCondition condition, bool isDaytime) => condition switch
+    public static Uri GetIconSource(WeatherCondition condition, bool isDaytime) => new(
+        MeteoconsRoot + GetIconFileName(condition, isDaytime, ".svg"), UriKind.Absolute);
+
+    public static Uri GetAnimationSource(WeatherCondition condition, bool isDaytime) => new(
+        MeteoconsLottieRoot + GetIconFileName(condition, isDaytime, ".json"), UriKind.Absolute);
+
+    private static string GetIconFileName(
+        WeatherCondition condition,
+        bool isDaytime,
+        string extension) => (condition switch
     {
-        WeatherCondition.Clear => isDaytime ? "☀" : "☾",
-        WeatherCondition.PartlyCloudy => isDaytime ? "⛅" : "☾ ☁",
-        WeatherCondition.Cloudy or WeatherCondition.Overcast => "☁",
-        WeatherCondition.Rain => "☂",
-        WeatherCondition.Thunderstorm => "⚡",
-        WeatherCondition.Snow => "❄",
-        WeatherCondition.Fog or WeatherCondition.Haze => "≋",
-        _ => "?",
-    };
+        WeatherCondition.Clear => isDaytime ? "clear-day" : "clear-night",
+        WeatherCondition.PartlyCloudy => isDaytime
+            ? "partly-cloudy-day"
+            : "partly-cloudy-night",
+        WeatherCondition.Cloudy => "cloudy",
+        WeatherCondition.Overcast => "overcast",
+        WeatherCondition.Rain => "rain",
+        WeatherCondition.Thunderstorm => "thunderstorms",
+        WeatherCondition.Snow => "snow",
+        WeatherCondition.Fog => "fog",
+        WeatherCondition.Haze => "haze",
+        _ => "not-available",
+    }) + extension;
 
     public static bool IsDaytime(DateTimeOffset time) => time.Hour is >= 6 and < 18;
 
