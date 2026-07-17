@@ -33,6 +33,7 @@
   <ItemGroup>
     <Content Include="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\SkyBackground.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\WeatherBackgrounds\*.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Meteocons\*.svg" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Meteocons\Alerts\*.svg" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Meteocons\Lottie\*.json" CopyToOutputDirectory="PreserveNewest" />

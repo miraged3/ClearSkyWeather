@@ -13,7 +13,9 @@ public sealed class WindowsAppPreferencesService : IAppPreferencesService
             GetEnum(values, "Display.TemperatureUnit", TemperatureUnit.Celsius),
             GetEnum(values, "Display.Theme", AppThemePreference.System),
             GetBoolean(values, "Weather.RefreshOnStartup", true),
-            GetEnum(values, "Display.DailyForecastView", DailyForecastViewMode.List));
+            GetEnum(values, "Display.DailyForecastView", DailyForecastViewMode.List),
+            BackgroundMode.Wallpaper,
+            GetEnum(values, "Display.WeatherRenderQuality", WeatherRenderQuality.Auto));
     }
 
     public void Save(AppPreferences preferences)
@@ -23,6 +25,8 @@ public sealed class WindowsAppPreferencesService : IAppPreferencesService
         values["Display.Theme"] = (int)preferences.Theme;
         values["Weather.RefreshOnStartup"] = preferences.RefreshOnStartup;
         values["Display.DailyForecastView"] = (int)preferences.DailyForecastView;
+        values["Display.BackgroundMode"] = (int)BackgroundMode.Wallpaper;
+        values["Display.WeatherRenderQuality"] = (int)preferences.WeatherRenderQuality;
     }
 
     private static TEnum GetEnum<TEnum>(

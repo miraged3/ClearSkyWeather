@@ -20,6 +20,7 @@
         FallbackColor="Transparent" />
       <SolidColorBrush x:Key="AppOverlayForegroundBrush" Color="White" />
       <SolidColorBrush x:Key="AppOverlayForegroundMutedBrush" Color="#BFFFFFFF" />
+      <SolidColorBrush x:Key="AppOverlayReadabilityBrush" Color="#2E000000" />
       <Style x:Key="OverlayTextStyle" TargetType="TextBlock">
         <Setter Property="Foreground" Value="{ThemeResource AppOverlayForegroundBrush}" />
       </Style>

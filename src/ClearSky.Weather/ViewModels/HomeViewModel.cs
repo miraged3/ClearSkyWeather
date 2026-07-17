@@ -3,6 +3,7 @@ using System.Globalization;
 using ClearSky.Weather.Core.Models;
 using ClearSky.Weather.Core.Providers;
 using ClearSky.Weather.Services;
+using ClearSky.Weather.Rendering;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.UI.Xaml;
@@ -16,7 +17,8 @@ public partial class HomeViewModel(
     IWeatherLocationStore locationStore,
     IDeviceLocationService deviceLocationService,
     IWeatherAlertNotificationService alertNotificationService,
-    IAppPreferencesService preferencesService) : ObservableObject
+    IAppPreferencesService preferencesService,
+    IWeatherSceneStateService sceneStateService) : ObservableObject
 {
     private static readonly WeatherLocation DefaultLocation = new("上海", 31.23, 121.47, "Asia/Shanghai");
     private static readonly (double Temperature, Color Color)[] TemperatureColorStops =
@@ -308,6 +310,7 @@ public partial class HomeViewModel(
 
     private void ApplySnapshot(WeatherSnapshot snapshot)
     {
+        sceneStateService.Publish(WeatherSceneInput.FromSnapshot(snapshot));
         var temperatureUnit = preferencesService.Load().TemperatureUnit;
         LocationName = snapshot.Location.DisplayName;
         var isDeviceLocation = snapshot.Location.IsDeviceLocation;

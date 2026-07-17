@@ -20,25 +20,56 @@ public partial class CitiesViewModel(
     public partial string SearchText { get; set; } = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasStatusMessage))]
+    [NotifyPropertyChangedFor(nameof(HasFeedback))]
     public partial string StatusMessage { get; set; } = string.Empty;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SearchCommand))]
     [NotifyCanExecuteChangedFor(nameof(UseCurrentLocationCommand))]
     [NotifyPropertyChangedFor(nameof(IsBusy))]
+    [NotifyPropertyChangedFor(nameof(HasFeedback))]
     public partial bool IsSearching { get; set; }
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(UseCurrentLocationCommand))]
     [NotifyCanExecuteChangedFor(nameof(SearchCommand))]
     [NotifyPropertyChangedFor(nameof(IsBusy))]
+    [NotifyPropertyChangedFor(nameof(HasFeedback))]
     public partial bool IsLocating { get; set; }
 
     public bool IsBusy => IsSearching || IsLocating;
 
+    public bool HasStatusMessage => !string.IsNullOrWhiteSpace(StatusMessage);
+
+    public bool HasFeedback => IsBusy || HasStatusMessage;
+
+    [ObservableProperty]
+    public partial bool HasSearchResults { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CurrentLocationActionText))]
+    [NotifyPropertyChangedFor(nameof(CurrentLocationDescription))]
+    public partial bool IsUsingCurrentLocation { get; set; }
+
+    public string CurrentLocationActionText => IsUsingCurrentLocation
+        ? "重新定位"
+        : "立即定位";
+
+    public string CurrentLocationDescription => IsUsingCurrentLocation
+        ? "当前天气正在跟随设备位置，可重新定位以更新。"
+        : "通过设备的大致位置快速切换到当地天气。";
+
     public ObservableCollection<LocationSearchItem> SearchResults { get; } = [];
 
     public ObservableCollection<SavedLocationItem> SavedLocations { get; } = [];
+
+    public void ClearSearchSuggestions()
+    {
+        SearchResults.Clear();
+        HasSearchResults = false;
+        StatusMessage = string.Empty;
+    }
 
     private bool CanSearch() => !IsBusy;
 
@@ -138,6 +169,7 @@ public partial class CitiesViewModel(
             IsSearching = true;
             StatusMessage = string.Empty;
             SearchResults.Clear();
+            HasSearchResults = false;
             var results = await weatherFacade.SearchLocationsAsync(keyword, "zh", cancellationToken);
             foreach (var result in results)
             {
@@ -146,6 +178,8 @@ public partial class CitiesViewModel(
                     result.Location.DisplayName,
                     BuildSecondaryText(result)));
             }
+
+            HasSearchResults = SearchResults.Count > 0;
 
             if (SearchResults.Count == 0)
             {
@@ -233,6 +267,7 @@ public partial class CitiesViewModel(
 
     private async Task ReloadSavedLocationsAsync(CancellationToken cancellationToken = default)
     {
+        IsUsingCurrentLocation = _defaultLocation?.IsDeviceLocation == true;
         var locations = await locationStore.GetSavedAsync(cancellationToken);
         SavedLocations.Clear();
         foreach (var location in locations)

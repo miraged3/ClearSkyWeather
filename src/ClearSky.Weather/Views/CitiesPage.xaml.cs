@@ -2,13 +2,13 @@ using ClearSky.Weather.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Input;
-using Windows.System;
 
 namespace ClearSky.Weather.Views;
 
 public sealed partial class CitiesPage : Page
 {
+    private int _searchRequestVersion;
+
     public CitiesPage()
     {
         ViewModel = App.Services.GetRequiredService<CitiesViewModel>();
@@ -30,19 +30,67 @@ public sealed partial class CitiesPage : Page
         await ViewModel.LoadAsync();
     }
 
-    private void OnSearchBoxKeyDown(object sender, KeyRoutedEventArgs e)
+    private async void OnCitySearchTextChanged(
+        AutoSuggestBox sender,
+        AutoSuggestBoxTextChangedEventArgs e)
     {
-        if (e.Key == VirtualKey.Enter && ViewModel.SearchCommand.CanExecute(null))
+        if (e.Reason != AutoSuggestionBoxTextChangeReason.UserInput)
         {
-            ViewModel.SearchCommand.Execute(null);
+            return;
+        }
+
+        var searchRequestVersion = ++_searchRequestVersion;
+
+        ViewModel.SearchCancelCommand.Execute(null);
+        ViewModel.ClearSearchSuggestions();
+        ViewModel.SearchText = sender.Text;
+        if (string.IsNullOrWhiteSpace(sender.Text))
+        {
+            return;
+        }
+
+        try
+        {
+            await Task.Delay(300);
+            if (searchRequestVersion != _searchRequestVersion)
+            {
+                return;
+            }
+
+            while (ViewModel.IsSearching)
+            {
+                await Task.Delay(25);
+                if (searchRequestVersion != _searchRequestVersion)
+                {
+                    return;
+                }
+            }
+
+            if (ViewModel.SearchCommand.CanExecute(null))
+            {
+                await ViewModel.SearchCommand.ExecuteAsync(null);
+            }
+        }
+        catch (OperationCanceledException)
+        {
         }
     }
 
-    private void OnSearchResultClick(object sender, ItemClickEventArgs e)
+    private void OnCitySearchQuerySubmitted(
+        AutoSuggestBox sender,
+        AutoSuggestBoxQuerySubmittedEventArgs e)
     {
-        if (e.ClickedItem is LocationSearchItem item)
+        _searchRequestVersion++;
+        if (e.ChosenSuggestion is LocationSearchItem item)
         {
             ViewModel.UseSearchResultCommand.Execute(item);
+            return;
+        }
+
+        ViewModel.SearchText = e.QueryText;
+        if (ViewModel.SearchCommand.CanExecute(null))
+        {
+            ViewModel.SearchCommand.Execute(null);
         }
     }
 

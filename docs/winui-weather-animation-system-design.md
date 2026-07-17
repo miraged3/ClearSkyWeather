@@ -101,32 +101,60 @@ WeatherDataAdapter
 WeatherSceneInput
         │
         ▼
+IWeatherSceneStateService
+        │
+        ▼
 SceneComposer
         │
         ▼
 SceneVisualState
         │
         ▼
-WeatherSceneRenderer
+MainWindow.BackgroundHost
         │
-        ├── SkyGradientLayer
-        ├── CelestialLayer
-        ├── StarLayer
-        ├── FarCloudLayer
-        ├── NearCloudLayer
-        ├── RainLayer
-        ├── SnowLayer
-        ├── FogLayer
-        ├── LightningLayer
-        ├── AtmosphereLayer
-        └── ColorGradingLayer
+        ├── WallpaperSurface（默认或用户壁纸）
+        ├── AnimatedSurface（CanvasAnimatedControl）
+        │       └── WeatherSceneRenderer
+        │               ├── SkyGradientLayer
+        │               ├── CelestialLayer
+        │               ├── StarLayer
+        │               ├── FarCloudLayer
+        │               ├── NearCloudLayer
+        │               ├── RainLayer
+        │               ├── SnowLayer
+        │               ├── FogLayer
+        │               └── AtmosphereLayer
+        ├── ReadabilityOverlay
+        └── ShellPage（首页、城市、设置、预警详情）
 ```
+
+背景必须由 `MainWindow` 统一托管，不能只放在首页或天气页面中。这样切换到城市、设置和预警详情时，壁纸或动画仍能连续显示，也不会因为页面导航而销毁并重建 Win2D 设备资源。
+
+壁纸模式和动画模式共用同一个背景宿主：
+
+```csharp
+public enum BackgroundMode
+{
+    Wallpaper,
+    WeatherAnimation,
+}
+```
+
+- `Wallpaper` 使用应用默认壁纸或用户选择、裁切后的壁纸。
+- `WeatherAnimation` 使用 `CanvasAnimatedControl` 实时合成天气场景。
+- 模式切换只控制两个背景 Surface 的可见性、透明度和渲染状态，不影响上层 `ShellPage`。
+- 动画不可用、用户关闭系统动画或设备需要降级时，自动回退到壁纸 Surface。
+- `ReadabilityOverlay` 位于两种背景之上、业务 UI 之下，统一保证文字可读性。
 
 各部分职责：
 
 ### WeatherDataAdapter
 
 负责把第三方天气 API 的返回值转换为统一模型。
+
+### IWeatherSceneStateService
+
+保存最近一次可用的 `WeatherSceneInput`，并向 `MainWindow` 中的动画宿主发布场景更新。天气页面负责提交最新快照，但渲染器不直接依赖 `HomeViewModel`，从而避免背景系统和具体页面生命周期耦合。
 
 ### WeatherSceneInput
 
@@ -759,38 +787,50 @@ public sealed class WeatherSceneRenderer
 
 ---
 
-## 15. WinUI 页面结构
+## 15. WinUI 背景宿主结构
+
+动画画布应放在 `MainWindow`，而不是某个可导航的 `Page`。背景宿主的生命周期与窗口一致，页面导航只替换上层内容。
 
 ```xml
-<Page
-    x:Class="WeatherApp.Views.WeatherPage"
+<Window
+    x:Class="WeatherApp.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:win2d="using:Microsoft.Graphics.Canvas.UI.Xaml">
+    xmlns:win2d="using:Microsoft.Graphics.Canvas.UI.Xaml"
+    xmlns:views="using:WeatherApp.Views">
 
-    <Grid>
+    <Grid x:Name="WindowRoot">
+        <!-- 两种背景 Surface 共用相同尺寸和裁切区域。 -->
+        <Image
+            x:Name="WallpaperSurface"
+            Stretch="UniformToFill"
+            IsHitTestVisible="False" />
+
         <win2d:CanvasAnimatedControl
-            x:Name="WeatherCanvas"
-            Draw="WeatherCanvas_Draw"
-            Update="WeatherCanvas_Update" />
+            x:Name="AnimatedSurface"
+            Visibility="Collapsed"
+            IsHitTestVisible="False"
+            Draw="AnimatedSurface_Draw"
+            Update="AnimatedSurface_Update" />
 
+        <!-- 遮罩独立于具体背景模式。 -->
         <Grid
+            x:Name="ReadabilityOverlay"
             IsHitTestVisible="False"
             Background="#18000000" />
 
-        <Grid>
-            <!-- 温度、城市、预报等界面 -->
-        </Grid>
+        <!-- 所有页面共享同一个背景宿主。 -->
+        <views:ShellPage x:Name="Shell" />
     </Grid>
-</Page>
+</Window>
 ```
 
-代码后置：
+动画更新和绘制仍由 `WeatherSceneRenderer` 负责：
 
 ```csharp
 private WeatherSceneRenderer? _renderer;
 
-private void WeatherCanvas_Update(
+private void AnimatedSurface_Update(
     Microsoft.Graphics.Canvas.UI.Xaml.ICanvasAnimatedControl sender,
     Microsoft.Graphics.Canvas.UI.Xaml.CanvasAnimatedUpdateEventArgs args)
 {
@@ -800,7 +840,7 @@ private void WeatherCanvas_Update(
     _renderer?.Update(deltaTime);
 }
 
-private void WeatherCanvas_Draw(
+private void AnimatedSurface_Draw(
     Microsoft.Graphics.Canvas.UI.Xaml.ICanvasAnimatedControl sender,
     Microsoft.Graphics.Canvas.UI.Xaml.CanvasAnimatedDrawEventArgs args)
 {
@@ -809,6 +849,34 @@ private void WeatherCanvas_Draw(
         sender.Size);
 }
 ```
+
+模式切换由背景宿主统一执行：
+
+```csharp
+private void ApplyBackgroundMode(BackgroundMode mode)
+{
+    var useAnimation =
+        mode == BackgroundMode.WeatherAnimation
+        && _animationsEnabled
+        && !_forceWallpaperFallback;
+
+    WallpaperSurface.Visibility =
+        useAnimation ? Visibility.Collapsed : Visibility.Visible;
+    AnimatedSurface.Visibility =
+        useAnimation ? Visibility.Visible : Visibility.Collapsed;
+    AnimatedSurface.Paused = !useAnimation;
+}
+```
+
+实际实现建议增加约 `150～250ms` 的交叉淡入淡出，但动画画布必须先完成资源创建和首帧预热，再开始提高透明度，避免短暂黑屏。
+
+背景宿主还应遵守以下生命周期规则：
+
+- 窗口最小化、不可见或进入节电降级状态时暂停 `CanvasAnimatedControl`。
+- 壁纸模式下暂停动画 Update/Draw，不允许动画在不可见状态持续占用 GPU。
+- 从壁纸切换到动画时先使用最近一次场景状态；没有天气数据时显示中性的默认天空。
+- Win2D 设备资源只由渲染器创建和释放，不由可导航页面持有。
+- 用户更换壁纸不改变 `BackgroundMode`；壁纸设置与当前显示模式分别保存。
 
 ---
 
@@ -1145,6 +1213,18 @@ public enum WeatherRenderQuality
 
 ## 24. 开发阶段
 
+### 第零阶段：背景宿主与模式切换
+
+实现：
+
+- 在 `MainWindow` 中建立 `BackgroundHost`
+- 接入现有默认壁纸与用户裁切壁纸
+- 增加 `Wallpaper` / `WeatherAnimation` 设置
+- 两种 Surface 的淡入淡出切换
+- 壁纸模式下暂停 Win2D 渲染
+- 动画不可用时自动回退到壁纸
+- 建立 `IWeatherSceneStateService`，向背景宿主发布最新天气状态
+
 ### 第一阶段：基础时间系统
 
 实现：
@@ -1241,35 +1321,92 @@ WeatherApp/
 │   ├── WeatherType.cs
 │   ├── TimePhase.cs
 │   └── WeatherDataAdapter.cs
+├── Services/
+│   └── IWeatherSceneStateService.cs
 ├── Configuration/
+│   ├── BackgroundMode.cs
 │   ├── WeatherRenderQuality.cs
 │   ├── WeatherRenderSettings.cs
 │   └── weather-render-settings.json
+├── MainWindow.xaml
+├── MainWindow.xaml.cs
 └── Views/
-    └── WeatherPage.xaml
+    └── ShellPage.xaml
 ```
 
 ---
 
 ## 26. 第一版建议范围
 
-第一版建议只完成：
+第一版的目标不是完成文档中的全部自然现象，而是先验证“统一背景宿主 + 壁纸/动画切换 + 参数化天气场景”这条主链路。
 
-### 时间
+### 26.1 必须完成
+
+#### 背景模式
+
+- 设置页可以在“壁纸”和“天气动画”之间切换。
+- 壁纸模式继续支持默认壁纸、用户图片、裁切和恢复默认。
+- 动画模式使用 `MainWindow.BackgroundHost`，所有页面共享同一动画背景。
+- 两种模式切换时平滑过渡，不出现黑屏或闪白。
+- 应用重启后恢复用户上次选择的背景模式。
+
+#### 时间环境
 
 - 白天
 - 黄昏
 - 夜晚
-- 连续插值
+- 三个阶段之间连续插值
+- 使用城市本地时间；第一版可以在缺少日出日落数据时使用合理的时间段近似
 
-### 天气
+#### 天气场景
 
 - 晴天
 - 多云
 - 雨
 - 雪
 - 雾
-- 雷电
+- 所有天气共用天空、环境光和云量参数，不维护独立视频或完整预制场景
+- 雨、雪使用粒子池；雾使用一至两层低频移动纹理或噪声
+- 未知天气使用中性的多云场景，不中断渲染
+
+#### 数据与过渡
+
+- 将现有天气快照转换为 `WeatherSceneInput`
+- 支持云量、风速、风向、湿度和能见度的可选输入
+- 缺失字段必须有稳定的默认值
+- 天气更新时对天空、云量、雾和粒子密度做平滑过渡
+- 城市切换时使用最近壁纸或旧场景承接，避免空白帧
+
+#### 性能与可访问性
+
+- 第一版只提供 `Auto`、`Low`、`High` 三档质量
+- 默认目标帧率为 30 或 60，低档减少粒子和云层数量
+- 窗口最小化、不可见或处于壁纸模式时暂停渲染
+- 系统关闭动画效果时自动回退到壁纸模式
+- Win2D 初始化或设备资源创建失败时自动回退到壁纸，不影响应用其他功能
+
+### 26.2 第一版暂不实现
+
+- 精确太阳和月亮轨迹
+- 月相和真实天文学计算
+- 雷电序列与暴风云内部发光
+- 三层以上体积感云层
+- 自动帧率监控与质量恢复
+- 沙尘、冰雹、彩虹、极光、流星
+- 雨滴玻璃、景深模糊和复杂后处理
+- 根据预警级别改变整个场景色调
+
+### 26.3 第一版验收标准
+
+```text
+1. 壁纸与动画可以随时切换并跨启动保存。
+2. 首页、城市、设置和预警详情始终共享相同背景。
+3. 晴、多云、雨、雪、雾五类天气有可辨识差异。
+4. 白天、黄昏、夜晚切换无明显跳变。
+5. 壁纸模式、窗口最小化时动画不继续占用渲染资源。
+6. 动画初始化失败时应用仍能显示壁纸并正常使用。
+7. 1920×1080 普通办公设备上连续运行 10 分钟无明显卡顿或资源持续增长。
+```
 
 核心原则：
 
@@ -1306,7 +1443,7 @@ WeatherApp/
 
 ## 28. 总结
 
-该系统的核心不是选择一段固定背景动画，而是实时合成：
+该应用允许用户选择静态壁纸或天气动画。两种模式共用 `MainWindow.BackgroundHost` 和可读性遮罩；天气动画模式的核心不是选择一段固定动画，而是实时合成：
 
 ```text
 最终画面
@@ -1323,6 +1460,8 @@ WeatherApp/
 
 ```text
 WinUI 3
++ MainWindow BackgroundHost
++ Wallpaper / WeatherAnimation 双 Surface
 + Win2D CanvasAnimatedControl
 + 参数化场景模型
 + 分层渲染

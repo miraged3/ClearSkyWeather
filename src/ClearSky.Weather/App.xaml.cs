@@ -25,6 +25,8 @@ public partial class App : Application
 
     public static IServiceProvider Services => ((App)Current)._host.Services;
 
+    internal MainWindow? MainWindow => _window as MainWindow;
+
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
         await _host.StartAsync();

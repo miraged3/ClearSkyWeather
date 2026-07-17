@@ -35,6 +35,8 @@ public sealed class CitiesViewModelTests
         Assert.AreEqual(resolvedLocation, locationStore.DefaultLocation);
         Assert.AreEqual("已切换到当前位置。", viewModel.StatusMessage);
         Assert.IsTrue(changed);
+        Assert.IsTrue(viewModel.IsUsingCurrentLocation);
+        Assert.AreEqual("重新定位", viewModel.CurrentLocationActionText);
         Assert.HasCount(1, viewModel.SavedLocations);
         Assert.AreEqual("当前城市", viewModel.SavedLocations[0].StateText);
     }
@@ -56,6 +58,24 @@ public sealed class CitiesViewModelTests
         Assert.AreEqual(original, locationStore.DefaultLocation);
         StringAssert.Contains(viewModel.StatusMessage, "Windows 设置");
         Assert.IsFalse(viewModel.IsLocating);
+    }
+
+    [TestMethod]
+    public async Task LoadedDeviceLocationIsShownAsCurrent()
+    {
+        var location = new WeatherLocation(
+            "当前位置", 31.2345, 121.4567, "China Standard Time", null, true);
+        var viewModel = new CitiesViewModel(
+            new StubWeatherFacade(),
+            new StubLocationStore(location),
+            new StubDeviceLocationService(
+                new DeviceLocationResult(DeviceLocationStatus.Success, location)));
+
+        await viewModel.LoadAsync();
+
+        Assert.IsTrue(viewModel.IsUsingCurrentLocation);
+        Assert.AreEqual("重新定位", viewModel.CurrentLocationActionText);
+        StringAssert.Contains(viewModel.CurrentLocationDescription, "正在跟随设备位置");
     }
 
     private sealed class StubDeviceLocationService(DeviceLocationResult result)

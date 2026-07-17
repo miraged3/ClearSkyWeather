@@ -39,6 +39,8 @@ public partial class SettingsViewModel : ObservableObject
         var preferences = preferencesService.Load();
         SelectedTemperatureUnitIndex = (int)preferences.TemperatureUnit;
         SelectedThemeIndex = (int)preferences.Theme;
+        SelectedBackgroundModeIndex = (int)BackgroundMode.Wallpaper;
+        SelectedWeatherRenderQualityIndex = (int)preferences.WeatherRenderQuality;
         RefreshOnStartup = preferences.RefreshOnStartup;
     }
 
@@ -67,6 +69,12 @@ public partial class SettingsViewModel : ObservableObject
     public partial int SelectedThemeIndex { get; set; }
 
     [ObservableProperty]
+    public partial int SelectedBackgroundModeIndex { get; set; }
+
+    [ObservableProperty]
+    public partial int SelectedWeatherRenderQualityIndex { get; set; }
+
+    [ObservableProperty]
     public partial bool RefreshOnStartup { get; set; }
 
     public bool IsQWeatherSelected => SelectedProviderIndex == 1;
@@ -85,6 +93,22 @@ public partial class SettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(IsQWeatherSelected));
         OnPropertyChanged(nameof(QWeatherSettingsVisibility));
         StatusMessage = string.Empty;
+    }
+
+    public AppPreferences SaveBackgroundPreferences()
+    {
+        var preferences = _preferencesService.Load() with
+        {
+            BackgroundMode = BackgroundMode.Wallpaper,
+            WeatherRenderQuality = SelectedWeatherRenderQualityIndex switch
+            {
+                (int)WeatherRenderQuality.Low => WeatherRenderQuality.Low,
+                (int)WeatherRenderQuality.High => WeatherRenderQuality.High,
+                _ => WeatherRenderQuality.Auto,
+            },
+        };
+        _preferencesService.Save(preferences);
+        return preferences;
     }
 
     [RelayCommand]
@@ -126,6 +150,13 @@ public partial class SettingsViewModel : ObservableObject
                 _ => AppThemePreference.System,
             },
             RefreshOnStartup = RefreshOnStartup,
+            BackgroundMode = BackgroundMode.Wallpaper,
+            WeatherRenderQuality = SelectedWeatherRenderQualityIndex switch
+            {
+                (int)WeatherRenderQuality.Low => WeatherRenderQuality.Low,
+                (int)WeatherRenderQuality.High => WeatherRenderQuality.High,
+                _ => WeatherRenderQuality.Auto,
+            },
         };
         _preferencesService.Save(preferences);
         _themeService.Apply(preferences.Theme);

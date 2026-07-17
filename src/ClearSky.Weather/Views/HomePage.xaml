@@ -7,6 +7,7 @@
   xmlns:local="using:ClearSky.Weather.ViewModels"
   xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
   mc:Ignorable="d"
+  NavigationCacheMode="Required"
   HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
   HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
   Background="Transparent">
@@ -120,8 +121,10 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="local:WeatherAlertItem">
-                <Button Click="OnWeatherAlertClick" Margin="0,0,12,0" Padding="0,5"
-                  Background="Transparent" BorderThickness="0"
+                <Button Click="OnWeatherAlertClick" Margin="0,0,12,0" Padding="10,5"
+                  Background="{ThemeResource AppCardSecondaryBackgroundBrush}"
+                  BorderThickness="0"
+                  CornerRadius="{ThemeResource ControlCornerRadius}"
                   AutomationProperties.Name="{x:Bind Headline}"
                   ToolTipService.ToolTip="{x:Bind Headline}">
                   <StackPanel Orientation="Horizontal" Spacing="7">

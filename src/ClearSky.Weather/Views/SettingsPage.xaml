@@ -79,6 +79,20 @@
               <Setter Target="ThemeSelector.Width" Value="220" />
               <Setter Target="ThemeSelector.Margin" Value="0" />
               <Setter Target="ThemeSelector.HorizontalAlignment" Value="Right" />
+              <Setter Target="BackgroundModeSelector.(Grid.Row)" Value="0" />
+              <Setter Target="BackgroundModeSelector.(Grid.Column)" Value="1" />
+              <Setter Target="BackgroundModeSelector.Width" Value="220" />
+              <Setter Target="BackgroundModeSelector.Margin" Value="0" />
+              <Setter Target="BackgroundModeSelector.HorizontalAlignment" Value="Right" />
+              <Setter Target="RenderQualitySelector.(Grid.Row)" Value="0" />
+              <Setter Target="RenderQualitySelector.(Grid.Column)" Value="1" />
+              <Setter Target="RenderQualitySelector.Width" Value="220" />
+              <Setter Target="RenderQualitySelector.Margin" Value="0" />
+              <Setter Target="RenderQualitySelector.HorizontalAlignment" Value="Right" />
+              <Setter Target="BackgroundActions.(Grid.Row)" Value="0" />
+              <Setter Target="BackgroundActions.(Grid.Column)" Value="1" />
+              <Setter Target="BackgroundActions.Margin" Value="0" />
+              <Setter Target="BackgroundActions.HorizontalAlignment" Value="Right" />
               <Setter Target="ProviderSelector.(Grid.Row)" Value="0" />
               <Setter Target="ProviderSelector.(Grid.Column)" Value="1" />
               <Setter Target="ProviderSelector.Width" Value="220" />
@@ -158,6 +172,235 @@
               <ComboBoxItem Content="深色" />
             </ComboBox>
           </Grid>
+
+          <Rectangle Height="1" Fill="{ThemeResource AppOverlayForegroundBrush}"
+            Opacity="0.14" />
+
+          <Grid MinHeight="76" ColumnSpacing="24" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel VerticalAlignment="Center" Spacing="3">
+              <TextBlock Text="背景模式" Style="{StaticResource SettingsLabelStyle}" />
+              <TextBlock Text="使用静态壁纸，或根据当前天气实时生成动画背景。"
+                Style="{StaticResource SettingsDescriptionStyle}" />
+            </StackPanel>
+            <ComboBox x:Name="BackgroundModeSelector" Grid.Row="1"
+              Margin="0,12,0,6" HorizontalAlignment="Stretch"
+              Style="{StaticResource SettingsComboBoxStyle}"
+              SelectionChanged="OnBackgroundPreferenceChanged"
+              SelectedIndex="{x:Bind ViewModel.SelectedBackgroundModeIndex, Mode=TwoWay}">
+              <ComboBoxItem Content="壁纸" />
+              <ComboBoxItem Content="天气动画" />
+            </ComboBox>
+          </Grid>
+
+          <Rectangle Height="1" Fill="{ThemeResource AppOverlayForegroundBrush}"
+            Opacity="0.14" Visibility="Collapsed" />
+
+          <Grid MinHeight="76" ColumnSpacing="24" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel VerticalAlignment="Center" Spacing="3">
+              <TextBlock Text="动画质量" Style="{StaticResource SettingsLabelStyle}" />
+              <TextBlock Text="低档使用 30 FPS 和更少粒子；自动与高档使用 60 FPS。"
+                Style="{StaticResource SettingsDescriptionStyle}" />
+            </StackPanel>
+            <ComboBox x:Name="RenderQualitySelector" Grid.Row="1"
+              Margin="0,12,0,6" HorizontalAlignment="Stretch"
+              Style="{StaticResource SettingsComboBoxStyle}"
+              SelectionChanged="OnBackgroundPreferenceChanged"
+              SelectedIndex="{x:Bind ViewModel.SelectedWeatherRenderQualityIndex, Mode=TwoWay}">
+              <ComboBoxItem Content="自动" />
+              <ComboBoxItem Content="低" />
+              <ComboBoxItem Content="高" />
+            </ComboBox>
+          </Grid>
+
+          <Rectangle Height="1" Fill="{ThemeResource AppOverlayForegroundBrush}"
+            Opacity="0.14" Visibility="Collapsed" />
+
+          <Grid MinHeight="82" ColumnSpacing="24">
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel VerticalAlignment="Center" Spacing="3">
+              <TextBlock Text="背景图片" Style="{StaticResource SettingsLabelStyle}" />
+              <TextBlock x:Name="BackgroundStatusText"
+                Text="正在检查背景设置…"
+                Style="{StaticResource SettingsDescriptionStyle}" />
+            </StackPanel>
+            <StackPanel x:Name="BackgroundActions" Grid.Row="1"
+              Margin="0,12,0,6" Orientation="Horizontal" Spacing="8"
+              HorizontalAlignment="Left">
+              <Button Padding="14,7" Click="OnChooseBackgroundClick"
+                Background="{ThemeResource AppCardSecondaryBackgroundBrush}"
+                BorderThickness="0"
+                CornerRadius="{ThemeResource ControlCornerRadius}"
+                AutomationProperties.Name="选择并裁切背景图片">
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                  <FontIcon Glyph="&#xE91B;" FontSize="13" />
+                  <TextBlock Text="选择并裁切" FontSize="13" />
+                </StackPanel>
+              </Button>
+              <Button x:Name="ResetBackgroundButton" Padding="12,7"
+                Click="OnResetBackgroundClick" IsEnabled="False"
+                Background="Transparent" BorderThickness="0"
+                Foreground="{ThemeResource AppOverlayForegroundBrush}"
+                AutomationProperties.Name="恢复默认背景图片">
+                <TextBlock Text="恢复默认" FontSize="13" />
+              </Button>
+            </StackPanel>
+          </Grid>
+        </StackPanel>
+
+        <Rectangle Height="1" Margin="0,28" Visibility="Collapsed"
+          Fill="{ThemeResource AppOverlayForegroundBrush}" Opacity="0.24" />
+
+        <StackPanel Visibility="Collapsed">
+          <Grid Margin="0,0,0,14" ColumnSpacing="24">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Spacing="3">
+              <TextBlock Text="天气动画预览"
+                Style="{StaticResource OverlaySectionTitleStyle}" />
+              <TextBlock Text="覆盖真实天气参数，用于检查动画组合和运行状态。"
+                Style="{StaticResource SettingsDescriptionStyle}" />
+            </StackPanel>
+            <ToggleSwitch x:Name="PreviewModeToggle" Grid.Column="1"
+              Style="{StaticResource SettingsToggleStyle}"
+              Toggled="OnPreviewModeToggled"
+              AutomationProperties.Name="启用天气动画预览" />
+          </Grid>
+
+          <Border Padding="18" CornerRadius="{ThemeResource AppCardCornerRadius}"
+            Background="{ThemeResource AppCardSecondaryBackgroundBrush}"
+            BorderBrush="{ThemeResource AppOverlayForegroundMutedBrush}"
+            BorderThickness="1">
+            <StackPanel Spacing="18">
+              <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Spacing="3">
+                  <TextBlock Text="运行诊断" Style="{StaticResource SettingsLabelStyle}" />
+                  <TextBlock x:Name="PreviewDiagnosticsText"
+                    Text="正在读取动画状态…"
+                    Style="{StaticResource SettingsDescriptionStyle}" />
+                </StackPanel>
+                <Button Grid.Column="1" Padding="12,7"
+                  Click="OnRestoreLiveWeatherClick"
+                  Background="Transparent" BorderThickness="0"
+                  Foreground="{ThemeResource AppOverlayForegroundBrush}"
+                  AutomationProperties.Name="恢复真实天气动画参数">
+                  <TextBlock Text="恢复真实天气" FontSize="13" />
+                </Button>
+              </Grid>
+
+              <ContentControl x:Name="PreviewControls" IsEnabled="False"
+                IsTabStop="False" HorizontalContentAlignment="Stretch">
+                <StackPanel Spacing="16">
+                <Grid ColumnSpacing="20">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <StackPanel Spacing="7">
+                    <TextBlock Text="天气" Style="{StaticResource SettingsDescriptionStyle}"
+                      FontWeight="SemiBold" Opacity="0.86" />
+                    <ComboBox x:Name="PreviewConditionSelector"
+                      Style="{StaticResource SettingsComboBoxStyle}"
+                      HorizontalAlignment="Stretch"
+                      SelectionChanged="OnPreviewConditionChanged">
+                      <ComboBoxItem Content="晴" />
+                      <ComboBoxItem Content="少云" />
+                      <ComboBoxItem Content="多云" />
+                      <ComboBoxItem Content="阴" />
+                      <ComboBoxItem Content="雨" />
+                      <ComboBoxItem Content="雪" />
+                      <ComboBoxItem Content="雾" />
+                    </ComboBox>
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Spacing="7">
+                    <Grid>
+                      <TextBlock Text="时间" Style="{StaticResource SettingsDescriptionStyle}"
+                        FontWeight="SemiBold" Opacity="0.86" />
+                      <TextBlock x:Name="PreviewTimeValueText" Text="12:00"
+                        HorizontalAlignment="Right"
+                        Style="{StaticResource SettingsDescriptionStyle}" />
+                    </Grid>
+                    <Slider x:Name="PreviewTimeSlider" Minimum="0" Maximum="23"
+                      StepFrequency="1" ValueChanged="OnPreviewSliderValueChanged"
+                      AutomationProperties.Name="预览时间" />
+                  </StackPanel>
+                </Grid>
+
+                <Grid ColumnSpacing="20">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <StackPanel Spacing="7">
+                    <Grid>
+                      <TextBlock Text="云量" Style="{StaticResource SettingsDescriptionStyle}"
+                        FontWeight="SemiBold" Opacity="0.86" />
+                      <TextBlock x:Name="PreviewCloudValueText" Text="50%"
+                        HorizontalAlignment="Right"
+                        Style="{StaticResource SettingsDescriptionStyle}" />
+                    </Grid>
+                    <Slider x:Name="PreviewCloudSlider" Minimum="0" Maximum="100"
+                      StepFrequency="5" ValueChanged="OnPreviewSliderValueChanged"
+                      AutomationProperties.Name="预览云量" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Spacing="7">
+                    <Grid>
+                      <TextBlock Text="风速" Style="{StaticResource SettingsDescriptionStyle}"
+                        FontWeight="SemiBold" Opacity="0.86" />
+                      <TextBlock x:Name="PreviewWindValueText" Text="8 km/h"
+                        HorizontalAlignment="Right"
+                        Style="{StaticResource SettingsDescriptionStyle}" />
+                    </Grid>
+                    <Slider x:Name="PreviewWindSlider" Minimum="0" Maximum="60"
+                      StepFrequency="1" ValueChanged="OnPreviewSliderValueChanged"
+                      AutomationProperties.Name="预览风速" />
+                  </StackPanel>
+                </Grid>
+
+                <StackPanel Spacing="7">
+                  <Grid>
+                    <TextBlock Text="能见度" Style="{StaticResource SettingsDescriptionStyle}"
+                      FontWeight="SemiBold" Opacity="0.86" />
+                    <TextBlock x:Name="PreviewVisibilityValueText" Text="15 km"
+                      HorizontalAlignment="Right"
+                      Style="{StaticResource SettingsDescriptionStyle}" />
+                  </Grid>
+                  <Slider x:Name="PreviewVisibilitySlider" Minimum="1" Maximum="30"
+                    StepFrequency="1" ValueChanged="OnPreviewSliderValueChanged"
+                    AutomationProperties.Name="预览能见度" />
+                </StackPanel>
+                </StackPanel>
+              </ContentControl>
+            </StackPanel>
+          </Border>
         </StackPanel>
 
         <Rectangle Height="1" Margin="0,28"

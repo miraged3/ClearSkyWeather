@@ -4,7 +4,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media.Animation;
 using Windows.Foundation;
 using Windows.UI.ViewManagement;
 
@@ -18,8 +17,6 @@ public sealed partial class HomePage : Page
     private readonly bool _animationsEnabled;
     private bool _hasLoadedWeather;
     private bool _isPageLoaded;
-    private bool _weatherUpdatedDuringLoad;
-    private Storyboard? _weatherContentEntrance;
 
     public HomePage()
     {
@@ -61,7 +58,6 @@ public sealed partial class HomePage : Page
         _isPageLoaded = false;
         ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
         CurrentWeatherAnimation.Stop();
-        _weatherContentEntrance?.Stop();
         WeatherContent.Opacity = 1;
         WeatherContentTranslation.Y = 0;
     }
@@ -75,11 +71,6 @@ public sealed partial class HomePage : Page
 
         if (e.PropertyName == nameof(HomeViewModel.WeatherDataVersion))
         {
-            if (ViewModel.IsLoading)
-            {
-                _weatherUpdatedDuringLoad = true;
-            }
-
             DispatcherQueue.TryEnqueue(() =>
             {
                 UpdateHourlyTemperatureLine();
@@ -89,21 +80,7 @@ public sealed partial class HomePage : Page
 
         if (e.PropertyName == nameof(HomeViewModel.IsLoading))
         {
-            var isLoading = ViewModel.IsLoading;
-            if (isLoading)
-            {
-                _weatherUpdatedDuringLoad = false;
-            }
-
-            DispatcherQueue.TryEnqueue(() =>
-            {
-                UpdateRefreshIndicator();
-                if (_isPageLoaded && !isLoading && _weatherUpdatedDuringLoad)
-                {
-                    _weatherUpdatedDuringLoad = false;
-                    PlayWeatherContentEntrance();
-                }
-            });
+            DispatcherQueue.TryEnqueue(UpdateRefreshIndicator);
         }
     }
 
@@ -211,56 +188,12 @@ public sealed partial class HomePage : Page
         AutomationProperties.SetName(RefreshButton, isLoading ? "正在刷新天气" : "刷新天气");
     }
 
-    private void PlayWeatherContentEntrance()
-    {
-        if (!_animationsEnabled)
-        {
-            WeatherContent.Opacity = 1;
-            WeatherContentTranslation.Y = 0;
-            return;
-        }
-
-        _weatherContentEntrance?.Stop();
-        WeatherContent.Opacity = 0;
-        WeatherContentTranslation.Y = 14;
-
-        var fade = new DoubleAnimation
-        {
-            To = 1,
-            Duration = new Duration(TimeSpan.FromMilliseconds(320)),
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
-        };
-        Storyboard.SetTarget(fade, WeatherContent);
-        Storyboard.SetTargetProperty(fade, nameof(WeatherContent.Opacity));
-
-        var slide = new DoubleAnimation
-        {
-            To = 0,
-            Duration = new Duration(TimeSpan.FromMilliseconds(420)),
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
-            EnableDependentAnimation = true,
-        };
-        Storyboard.SetTarget(slide, WeatherContentTranslation);
-        Storyboard.SetTargetProperty(slide, nameof(WeatherContentTranslation.Y));
-
-        _weatherContentEntrance = new Storyboard();
-        _weatherContentEntrance.Children.Add(fade);
-        _weatherContentEntrance.Children.Add(slide);
-        _weatherContentEntrance.Completed += (_, _) =>
-        {
-            _weatherContentEntrance?.Stop();
-            WeatherContent.Opacity = 1;
-            WeatherContentTranslation.Y = 0;
-            _weatherContentEntrance = null;
-        };
-        _weatherContentEntrance.Begin();
-    }
-
     private void RestartCurrentWeatherAnimation()
     {
         CurrentWeatherAnimation.Stop();
         if (_animationsEnabled &&
             _isPageLoaded &&
+            CurrentWeatherIcon.Visibility == Visibility.Visible &&
             CurrentWeatherAnimation.IsAnimatedVisualLoaded)
         {
             _ = CurrentWeatherAnimation.PlayAsync(0, 1, looped: true);
@@ -281,7 +214,9 @@ public sealed partial class HomePage : Page
     private void UpdateCurrentWeatherIconLayers()
     {
         var animationReady =
-            _animationsEnabled && CurrentWeatherAnimation.IsAnimatedVisualLoaded;
+            CurrentWeatherIcon.Visibility == Visibility.Visible &&
+            _animationsEnabled &&
+            CurrentWeatherAnimation.IsAnimatedVisualLoaded;
         CurrentWeatherAnimation.Opacity = animationReady ? 1 : 0;
         CurrentWeatherStaticIcon.Visibility = animationReady
             ? Visibility.Collapsed

@@ -6,13 +6,29 @@
   HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
   HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
   Background="Transparent">
+  <Page.Resources>
+    <Style x:Key="OverlayTextStyle" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{ThemeResource AppOverlayForegroundBrush}" />
+    </Style>
+    <Style x:Key="OverlaySectionTitleStyle" TargetType="TextBlock"
+      BasedOn="{StaticResource SubtitleTextBlockStyle}">
+      <Setter Property="Foreground" Value="{ThemeResource AppOverlayForegroundBrush}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="CharacterSpacing" Value="40" />
+    </Style>
+    <Style x:Key="TransparentListViewItemStyle" TargetType="ListViewItem">
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Margin" Value="0" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+  </Page.Resources>
+
   <ScrollViewer HorizontalContentAlignment="Stretch"
     HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
-    <Grid x:Name="RootLayout" Padding="20" HorizontalAlignment="Stretch">
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="*" MaxWidth="1100" />
-        <ColumnDefinition Width="Auto" />
-      </Grid.ColumnDefinitions>
+    <Grid x:Name="RootLayout" MaxWidth="1120" Padding="20,24,20,48"
+      HorizontalAlignment="Stretch">
       <VisualStateManager.VisualStateGroups>
         <VisualStateGroup>
           <VisualState x:Name="Narrow" />
@@ -21,102 +37,199 @@
               <AdaptiveTrigger MinWindowWidth="720" />
             </VisualState.StateTriggers>
             <VisualState.Setters>
-              <Setter Target="RootLayout.Padding" Value="32" />
+              <Setter Target="RootLayout.Padding" Value="40,36,40,64" />
+              <Setter Target="PageHeader.Padding" Value="8,8,8,28" />
+              <Setter Target="PageHeader.ColumnSpacing" Value="32" />
+              <Setter Target="PageTitle.FontSize" Value="32" />
+              <Setter Target="HeaderSearchColumn.Width" Value="300" />
+              <Setter Target="LocationSection.Padding" Value="8,24,8,28" />
+              <Setter Target="LocationIcon.Width" Value="64" />
+              <Setter Target="LocationIcon.Height" Value="64" />
+              <Setter Target="LocationIconGlyph.FontSize" Value="28" />
+              <Setter Target="SavedSection.Margin" Value="8,0,8,0" />
+              <Setter Target="SavedLocationsHint.Visibility" Value="Visible" />
             </VisualState.Setters>
           </VisualState>
         </VisualStateGroup>
       </VisualStateManager.VisualStateGroups>
-      <StackPanel Grid.Column="0" Spacing="24">
-      <StackPanel Spacing="6">
-        <TextBlock Text="城市" Style="{StaticResource TitleTextBlockStyle}"
-          Foreground="{ThemeResource AppOverlayForegroundBrush}" />
-        <TextBlock Text="搜索城市并选择要查看的天气。" Opacity="0.75"
-          Foreground="{ThemeResource AppOverlayForegroundBrush}" />
-      </StackPanel>
 
-      <Border Padding="20" Background="{ThemeResource AppCardBackgroundBrush}"
-        CornerRadius="{StaticResource AppCardCornerRadius}">
-        <StackPanel Spacing="12">
-          <StackPanel Spacing="4">
-            <TextBlock Text="当前位置" FontWeight="SemiBold" />
-            <TextBlock Text="使用设备的大致位置查看当地天气。" Opacity="0.72"
-              TextWrapping="Wrap" />
+      <StackPanel Spacing="0">
+        <Grid x:Name="PageHeader" Padding="4,4,4,24"
+          ColumnSpacing="16">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition x:Name="HeaderSearchColumn" Width="220" />
+          </Grid.ColumnDefinitions>
+          <StackPanel Spacing="5" VerticalAlignment="Center">
+            <TextBlock x:Name="PageTitle" Text="城市"
+              Style="{StaticResource OverlayTextStyle}"
+              FontSize="28" FontWeight="SemiBold" />
+            <TextBlock Text="搜索、保存并切换要查看天气的城市。"
+              Style="{StaticResource OverlayTextStyle}"
+              FontSize="13" Opacity="0.72" TextWrapping="Wrap" />
           </StackPanel>
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <HyperlinkButton Content="位置设置"
-              NavigateUri="ms-settings:privacy-location" />
-            <Button Content="使用当前位置"
-              Command="{x:Bind ViewModel.UseCurrentLocationCommand}" />
-          </StackPanel>
-        </StackPanel>
-      </Border>
 
-      <Grid ColumnSpacing="12">
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="*" />
-          <ColumnDefinition Width="Auto" />
-        </Grid.ColumnDefinitions>
-        <TextBox Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-          PlaceholderText="输入城市名称" KeyDown="OnSearchBoxKeyDown" />
-        <Button Grid.Column="1" Content="搜索" Command="{x:Bind ViewModel.SearchCommand}"
-          Style="{StaticResource AccentButtonStyle}" />
-      </Grid>
+          <StackPanel x:Name="SearchSection" Grid.Column="1" Spacing="8">
+            <AutoSuggestBox Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+              ItemsSource="{x:Bind ViewModel.SearchResults}"
+              TextMemberPath="DisplayName"
+              PlaceholderText="搜索城市"
+              IsSuggestionListOpen="{x:Bind ViewModel.HasSearchResults, Mode=OneWay}"
+              TextChanged="OnCitySearchTextChanged"
+              QuerySubmitted="OnCitySearchQuerySubmitted"
+              Background="{ThemeResource AppCardBackgroundBrush}"
+              BorderThickness="0"
+              AutomationProperties.Name="搜索城市">
+              <AutoSuggestBox.ItemTemplate>
+                <DataTemplate x:DataType="local:LocationSearchItem">
+                  <StackPanel Padding="4,5" Spacing="3">
+                    <TextBlock Text="{x:Bind DisplayName}"
+                      FontSize="14" FontWeight="SemiBold" />
+                    <TextBlock Text="{x:Bind SecondaryText}"
+                      FontSize="11" Opacity="0.62" />
+                  </StackPanel>
+                </DataTemplate>
+              </AutoSuggestBox.ItemTemplate>
+            </AutoSuggestBox>
 
-      <ProgressRing IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}"
-        HorizontalAlignment="Left" />
-      <TextBlock Text="{x:Bind ViewModel.StatusMessage, Mode=OneWay}" TextWrapping="Wrap"
-        Foreground="{ThemeResource AppOverlayForegroundBrush}" />
-
-      <StackPanel Spacing="12">
-        <TextBlock Text="搜索结果" Style="{StaticResource SubtitleTextBlockStyle}"
-          Foreground="{ThemeResource AppOverlayForegroundBrush}" />
-        <ListView ItemsSource="{x:Bind ViewModel.SearchResults}"
-          Foreground="{ThemeResource AppOverlayForegroundBrush}"
-          IsItemClickEnabled="True" ItemClick="OnSearchResultClick"
-          SelectionMode="None">
-          <ListView.ItemTemplate>
-            <DataTemplate x:DataType="local:LocationSearchItem">
-              <Grid Padding="8" ColumnSpacing="16">
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="*" />
-                  <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Spacing="4">
-                  <TextBlock Text="{x:Bind DisplayName}" FontWeight="SemiBold" />
-                  <TextBlock Text="{x:Bind SecondaryText}" Opacity="0.68" />
-                </StackPanel>
-                <TextBlock Grid.Column="1" Text="设为当前城市" VerticalAlignment="Center" Opacity="0.72" />
-              </Grid>
-            </DataTemplate>
-          </ListView.ItemTemplate>
-        </ListView>
-      </StackPanel>
-
-      <StackPanel Spacing="12">
-        <TextBlock Text="已保存" Style="{StaticResource SubtitleTextBlockStyle}"
-          Foreground="{ThemeResource AppOverlayForegroundBrush}" />
-        <ListView ItemsSource="{x:Bind ViewModel.SavedLocations}"
-          Foreground="{ThemeResource AppOverlayForegroundBrush}"
-          IsItemClickEnabled="True" ItemClick="OnSavedLocationClick"
-          SelectionMode="None">
-          <ListView.ItemTemplate>
-            <DataTemplate x:DataType="local:SavedLocationItem">
-              <Grid Padding="8" ColumnSpacing="16">
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="*" />
-                  <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Spacing="4">
-                  <TextBlock Text="{x:Bind DisplayName}" FontWeight="SemiBold" />
-                  <TextBlock Text="{x:Bind StateText}" Opacity="0.68" />
-                </StackPanel>
-                <Button Grid.Column="1" Content="移除" Tag="{x:Bind}" Click="OnRemoveLocationClick"
+            <Grid Visibility="{x:Bind ViewModel.HasFeedback, Mode=OneWay}"
+              MinHeight="22">
+              <StackPanel Orientation="Horizontal" Spacing="9">
+                <ProgressRing Width="16" Height="16"
+                  IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}"
+                  Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay}"
+                  Foreground="{ThemeResource AppOverlayForegroundBrush}"
                   VerticalAlignment="Center" />
+                <TextBlock Text="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
+                  Visibility="{x:Bind ViewModel.HasStatusMessage, Mode=OneWay}"
+                  Style="{StaticResource OverlayTextStyle}"
+                  FontSize="13" Opacity="0.72" TextWrapping="Wrap"
+                  VerticalAlignment="Center" />
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+        </Grid>
+
+        <Rectangle Height="1"
+          Fill="{ThemeResource AppOverlayForegroundBrush}" Opacity="0.24" />
+
+        <Grid x:Name="LocationSection" Padding="4,20,4,24" ColumnSpacing="16">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <Grid x:Name="LocationIcon" Width="52" Height="52"
+            VerticalAlignment="Top">
+            <Ellipse Fill="{ThemeResource AppOverlayForegroundBrush}" Opacity="0.12" />
+            <FontIcon x:Name="LocationIconGlyph" Glyph="&#xE707;" FontSize="23"
+              Foreground="{ThemeResource AppOverlayForegroundBrush}" />
+          </Grid>
+          <StackPanel Grid.Column="1" Spacing="10" VerticalAlignment="Center">
+            <StackPanel Spacing="4">
+              <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="使用当前位置"
+                  Style="{StaticResource OverlayTextStyle}"
+                  FontSize="18" FontWeight="SemiBold" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5"
+                  Visibility="{x:Bind ViewModel.IsUsingCurrentLocation, Mode=OneWay}"
+                  VerticalAlignment="Center">
+                  <FontIcon Glyph="&#xE73E;" FontSize="11"
+                    Foreground="{ThemeResource AppOverlayForegroundBrush}"
+                    Opacity="0.72" />
+                  <TextBlock Text="已是当前位置"
+                    Style="{StaticResource OverlayTextStyle}"
+                    FontSize="12" FontWeight="SemiBold" Opacity="0.72" />
+                </StackPanel>
               </Grid>
-            </DataTemplate>
-          </ListView.ItemTemplate>
-        </ListView>
-      </StackPanel>
+              <TextBlock Text="{x:Bind ViewModel.CurrentLocationDescription, Mode=OneWay}"
+                Style="{StaticResource OverlayTextStyle}"
+                FontSize="13" Opacity="0.68" TextWrapping="Wrap" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Command="{x:Bind ViewModel.UseCurrentLocationCommand}"
+                Padding="12,6"
+                Background="{ThemeResource AppCardBackgroundBrush}"
+                BorderThickness="0"
+                AutomationProperties.Name="{x:Bind ViewModel.CurrentLocationActionText, Mode=OneWay}">
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                  <FontIcon Glyph="&#xE81D;" FontSize="13" />
+                  <TextBlock Text="{x:Bind ViewModel.CurrentLocationActionText, Mode=OneWay}"
+                    FontSize="13" FontWeight="SemiBold" />
+                </StackPanel>
+              </Button>
+              <HyperlinkButton Content="位置设置"
+                NavigateUri="ms-settings:privacy-location"
+                Padding="8,6"
+                Foreground="{ThemeResource AppOverlayForegroundBrush}"
+                FontSize="13" Opacity="0.72" />
+            </StackPanel>
+          </StackPanel>
+        </Grid>
+
+        <Rectangle Height="1"
+          Fill="{ThemeResource AppOverlayForegroundBrush}" Opacity="0.24" />
+
+        <StackPanel x:Name="SavedSection">
+          <Grid Margin="0,28,0,8">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="已保存城市"
+              Style="{StaticResource OverlaySectionTitleStyle}" />
+            <TextBlock x:Name="SavedLocationsHint" Grid.Column="1"
+              Text="点击城市即可切换" Visibility="Collapsed"
+              Style="{StaticResource OverlayTextStyle}"
+              FontSize="11" Opacity="0.58" VerticalAlignment="Center" />
+          </Grid>
+          <ListView ItemsSource="{x:Bind ViewModel.SavedLocations}"
+            ItemContainerStyle="{StaticResource TransparentListViewItemStyle}"
+            Background="Transparent"
+            Foreground="{ThemeResource AppOverlayForegroundBrush}"
+            IsItemClickEnabled="True" ItemClick="OnSavedLocationClick"
+            SelectionMode="None">
+            <ListView.ItemTemplate>
+              <DataTemplate x:DataType="local:SavedLocationItem">
+                <StackPanel>
+                  <Grid MinHeight="66" Padding="4,9" ColumnSpacing="14">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="2" />
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Rectangle Fill="{ThemeResource AppOverlayForegroundBrush}"
+                      Opacity="0.32" />
+                    <StackPanel Grid.Column="1" Spacing="4"
+                      VerticalAlignment="Center">
+                      <TextBlock Text="{x:Bind DisplayName}"
+                        FontSize="15" FontWeight="SemiBold"
+                        Foreground="{ThemeResource AppOverlayForegroundBrush}"
+                        TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{x:Bind StateText}"
+                        FontSize="12" Opacity="0.62"
+                        Foreground="{ThemeResource AppOverlayForegroundBrush}" />
+                    </StackPanel>
+                    <Button Grid.Column="2" Width="34" Height="34" Padding="0"
+                      Tag="{x:Bind}" Click="OnRemoveLocationClick"
+                      Background="Transparent" BorderThickness="0"
+                      Foreground="{ThemeResource AppOverlayForegroundBrush}"
+                      Opacity="0.62" VerticalAlignment="Center"
+                      AutomationProperties.Name="移除已保存城市"
+                      ToolTipService.ToolTip="移除">
+                      <FontIcon Glyph="&#xE74D;" FontSize="13" />
+                    </Button>
+                  </Grid>
+                  <Rectangle Height="1"
+                    Fill="{ThemeResource AppOverlayForegroundBrush}" Opacity="0.16" />
+                </StackPanel>
+              </DataTemplate>
+            </ListView.ItemTemplate>
+          </ListView>
+        </StackPanel>
       </StackPanel>
     </Grid>
   </ScrollViewer>

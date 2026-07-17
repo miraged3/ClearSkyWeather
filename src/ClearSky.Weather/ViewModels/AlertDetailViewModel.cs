@@ -2,6 +2,8 @@ using System.Collections.ObjectModel;
 using ClearSky.Weather.Core.Models;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Media;
+using Windows.UI;
 
 namespace ClearSky.Weather.ViewModels;
 
@@ -14,6 +16,10 @@ public partial class AlertDetailViewModel : ObservableObject
     public partial string SeverityAndType { get; set; } = string.Empty;
 
     [ObservableProperty]
+    public partial SolidColorBrush AlertAccentBrush { get; set; } = new(
+        Color.FromArgb(255, 112, 112, 112));
+
+    [ObservableProperty]
     public partial string Sender { get; set; } = string.Empty;
 
     [ObservableProperty]
@@ -23,7 +29,13 @@ public partial class AlertDetailViewModel : ObservableObject
     public partial string Validity { get; set; } = string.Empty;
 
     [ObservableProperty]
+    public partial Visibility ValidityVisibility { get; set; } = Visibility.Collapsed;
+
+    [ObservableProperty]
     public partial string UpdateNotice { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial Visibility UpdateNoticeVisibility { get; set; } = Visibility.Collapsed;
 
     [ObservableProperty]
     public partial string Description { get; set; } = string.Empty;
@@ -47,12 +59,19 @@ public partial class AlertDetailViewModel : ObservableObject
         var alert = item.Alert;
         Headline = alert.Headline;
         SeverityAndType = $"{HomeViewModel.GetAlertSeverityText(alert.Severity)} · {alert.EventName}";
+        AlertAccentBrush = item.ForegroundBrush;
         Sender = string.IsNullOrWhiteSpace(alert.SenderName) ? "官方预警信息" : alert.SenderName;
-        IssuedAt = $"发布时间：{alert.IssuedAt:yyyy-MM-dd HH:mm}";
+        IssuedAt = $"{alert.IssuedAt:yyyy-MM-dd HH:mm}";
         Validity = BuildValidityText(alert);
+        ValidityVisibility = string.IsNullOrWhiteSpace(Validity)
+            ? Visibility.Collapsed
+            : Visibility.Visible;
         UpdateNotice = string.Equals(alert.MessageType, "update", StringComparison.OrdinalIgnoreCase)
             ? "此预警为更新信息。"
             : string.Empty;
+        UpdateNoticeVisibility = string.IsNullOrWhiteSpace(UpdateNotice)
+            ? Visibility.Collapsed
+            : Visibility.Visible;
         Description = alert.Description;
         Criteria = alert.Criteria ?? string.Empty;
         CriteriaVisibility = string.IsNullOrWhiteSpace(alert.Criteria)
@@ -79,9 +98,9 @@ public partial class AlertDetailViewModel : ObservableObject
         var startsAt = alert.OnsetAt ?? alert.EffectiveAt;
         return (startsAt, alert.ExpiresAt) switch
         {
-            (not null, not null) => $"有效时间：{startsAt:MM-dd HH:mm} 至 {alert.ExpiresAt:MM-dd HH:mm}",
-            (not null, null) => $"生效时间：{startsAt:MM-dd HH:mm}",
-            (null, not null) => $"失效时间：{alert.ExpiresAt:MM-dd HH:mm}",
+            (not null, not null) => $"{startsAt:MM-dd HH:mm} 至 {alert.ExpiresAt:MM-dd HH:mm}",
+            (not null, null) => $"{startsAt:MM-dd HH:mm} 起生效",
+            (null, not null) => $"至 {alert.ExpiresAt:MM-dd HH:mm}",
             _ => string.Empty,
         };
     }
