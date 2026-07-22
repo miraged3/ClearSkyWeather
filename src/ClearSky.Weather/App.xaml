@@ -5,13 +5,33 @@
   xmlns:converters="using:ClearSky.Weather.Converters">
   <Application.Resources>
     <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Default">
+          <SolidColorBrush x:Key="AppCardBackgroundBrush" Color="#B3212833" />
+          <SolidColorBrush x:Key="AppCardSecondaryBackgroundBrush" Color="#D91B2028" />
+          <SolidColorBrush x:Key="AppControlForegroundBrush" Color="#F2FFFFFF" />
+          <SolidColorBrush x:Key="AppControlBorderBrush" Color="#47FFFFFF" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="AppCardBackgroundBrush" Color="#D9FFFFFF" />
+          <SolidColorBrush x:Key="AppCardSecondaryBackgroundBrush" Color="#F0FFFFFF" />
+          <SolidColorBrush x:Key="AppControlForegroundBrush" Color="#E4000000" />
+          <SolidColorBrush x:Key="AppControlBorderBrush" Color="#33000000" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="HighContrast">
+          <StaticResource x:Key="AppCardBackgroundBrush"
+            ResourceKey="CardBackgroundFillColorDefaultBrush" />
+          <StaticResource x:Key="AppCardSecondaryBackgroundBrush"
+            ResourceKey="ControlFillColorDefaultBrush" />
+          <StaticResource x:Key="AppControlForegroundBrush"
+            ResourceKey="TextFillColorPrimaryBrush" />
+          <StaticResource x:Key="AppControlBorderBrush"
+            ResourceKey="ControlStrokeColorDefaultBrush" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
       <ResourceDictionary.MergedDictionaries>
         <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
       </ResourceDictionary.MergedDictionaries>
-      <StaticResource x:Key="AppCardBackgroundBrush"
-        ResourceKey="AcrylicInAppFillColorBaseBrush" />
-      <StaticResource x:Key="AppCardSecondaryBackgroundBrush"
-        ResourceKey="AcrylicInAppFillColorDefaultBrush" />
       <CornerRadius x:Key="AppCardCornerRadius">8</CornerRadius>
       <AcrylicBrush x:Key="WeatherCardAcrylicBrush"
         TintColor="Transparent"

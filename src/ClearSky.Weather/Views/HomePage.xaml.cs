@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Navigation;
 using Windows.Foundation;
 using Windows.UI.ViewManagement;
 
@@ -17,6 +18,7 @@ public sealed partial class HomePage : Page
     private readonly bool _animationsEnabled;
     private bool _hasLoadedWeather;
     private bool _isPageLoaded;
+    private bool _refreshWeatherOnLoad;
 
     public HomePage()
     {
@@ -38,13 +40,21 @@ public sealed partial class HomePage : Page
 
     public HomeViewModel ViewModel { get; }
 
+    protected override void OnNavigatedTo(NavigationEventArgs e)
+    {
+        base.OnNavigatedTo(e);
+        _refreshWeatherOnLoad = Equals(e.Parameter, HomeNavigationMode.RefreshWeather);
+    }
+
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         _isPageLoaded = true;
         ViewModel.PropertyChanged += OnViewModelPropertyChanged;
         UpdateHourlyTemperatureLine();
         UpdateDailyTemperatureLines();
-        if (!_hasLoadedWeather)
+        var shouldLoadWeather = !_hasLoadedWeather || _refreshWeatherOnLoad;
+        _refreshWeatherOnLoad = false;
+        if (shouldLoadWeather)
         {
             _hasLoadedWeather = true;
             await ViewModel.LoadAsync();
@@ -230,4 +240,10 @@ public sealed partial class HomePage : Page
             Frame.Navigate(typeof(AlertDetailPage), item);
         }
     }
+}
+
+internal enum HomeNavigationMode
+{
+    Default,
+    RefreshWeather,
 }

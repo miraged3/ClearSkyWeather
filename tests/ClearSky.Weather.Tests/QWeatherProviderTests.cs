@@ -45,7 +45,7 @@ public sealed class QWeatherProviderTests
 
         Assert.AreEqual("qweather", result.ProviderId);
         Assert.AreEqual(26d, result.Current.TemperatureCelsius);
-        Assert.AreEqual(WeatherCondition.PartlyCloudy, result.Current.Condition);
+        Assert.AreEqual(WeatherCondition.Cloudy, result.Current.Condition);
         Assert.IsNotNull(result.Current.Details);
         Assert.AreEqual("东南风", result.Current.Details.WindDirection);
         Assert.AreEqual(123d, result.Current.Details.WindDirectionDegrees);
@@ -61,6 +61,28 @@ public sealed class QWeatherProviderTests
         Assert.AreEqual(3, handler.RequestCount);
         Assert.IsTrue(handler.AllRequestsAuthenticated);
     }
+
+    [TestMethod]
+    [DataRow("100", WeatherCondition.Clear)]
+    [DataRow("101", WeatherCondition.Cloudy)]
+    [DataRow("103", WeatherCondition.PartlyCloudy)]
+    [DataRow("104", WeatherCondition.Overcast)]
+    [DataRow("302", WeatherCondition.Thunderstorm)]
+    [DataRow("304", WeatherCondition.Hail)]
+    [DataRow("305", WeatherCondition.Rain)]
+    [DataRow("313", WeatherCondition.FreezingRain)]
+    [DataRow("404", WeatherCondition.Sleet)]
+    [DataRow("400", WeatherCondition.Snow)]
+    [DataRow("509", WeatherCondition.Fog)]
+    [DataRow("502", WeatherCondition.Haze)]
+    [DataRow("507", WeatherCondition.SandDust)]
+    [DataRow("900", WeatherCondition.Hot)]
+    [DataRow("901", WeatherCondition.Cold)]
+    [DataRow("999", WeatherCondition.Unknown)]
+    public void WeatherIconCodesMapToSpecificConditions(
+        string icon,
+        WeatherCondition expected) =>
+        Assert.AreEqual(expected, QWeatherConditionMapper.Map(icon));
 
     [TestMethod]
     public async Task SearchLocationsAsyncMapsCityResultsAndAddsApiKey()

@@ -20,12 +20,29 @@ public sealed class WeatherBackgroundSelectorTests
             [WeatherCondition.Snow] = "snow.png",
             [WeatherCondition.Fog] = "fog.png",
             [WeatherCondition.Haze] = "haze.png",
+            [WeatherCondition.Hail] = "hail.png",
+            [WeatherCondition.FreezingRain] = "freezing-rain.png",
+            [WeatherCondition.Sleet] = "sleet.png",
+            [WeatherCondition.SandDust] = "sand-dust.png",
+            [WeatherCondition.Hot] = "hot.png",
+            [WeatherCondition.Cold] = "cold.png",
         };
 
         foreach (var (condition, fileName) in expected)
         {
             StringAssert.EndsWith(WeatherBackgroundSelector.GetAssetPath(condition), fileName);
         }
+    }
+
+    [TestMethod]
+    public void ClearAndPartlyCloudyUseNightVariantsAfterDark()
+    {
+        StringAssert.EndsWith(
+            WeatherBackgroundSelector.GetAssetPath(WeatherCondition.Clear, false),
+            "clear-night.png");
+        StringAssert.EndsWith(
+            WeatherBackgroundSelector.GetAssetPath(WeatherCondition.PartlyCloudy, false),
+            "partly-cloudy-night.png");
     }
 
     [TestMethod]

@@ -32,7 +32,7 @@
 
   <ScrollViewer HorizontalContentAlignment="Stretch"
     HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
-    Background="{ThemeResource AppOverlayReadabilityBrush}">
+    Background="Transparent">
     <Grid x:Name="RootLayout" MaxWidth="1120" Padding="20,24,20,48"
       HorizontalAlignment="Stretch">
       <VisualStateManager.VisualStateGroups>
@@ -229,21 +229,8 @@
           </StackPanel>
         </StackPanel>
 
-        <Grid Margin="0,10,0,0" Padding="0,16" ColumnSpacing="10">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="*" />
-          </Grid.ColumnDefinitions>
-          <FontIcon Glyph="&#xE946;" FontSize="14"
-            Foreground="{ThemeResource AppOverlayForegroundBrush}"
-            Opacity="0.68" VerticalAlignment="Top" Margin="0,2,0,0" />
-          <TextBlock Grid.Column="1" Text="请以预警发布机构的最新信息为准。"
-            Style="{StaticResource OverlayTextStyle}"
-            FontSize="13" Opacity="0.72" TextWrapping="Wrap" />
-        </Grid>
-
         <ItemsControl ItemsSource="{x:Bind ViewModel.Attributions}"
-          Margin="24,0,0,0">
+          Margin="24,16,0,0">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="local:WeatherAlertAttributionItem">
               <Grid Margin="0,3,0,0">

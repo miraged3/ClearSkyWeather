@@ -33,6 +33,12 @@ public static class WeatherPresentation
         WeatherCondition.Snow => "snow",
         WeatherCondition.Fog => "fog",
         WeatherCondition.Haze => "haze",
+        WeatherCondition.Hail => "thunderstorms",
+        WeatherCondition.FreezingRain => "rain",
+        WeatherCondition.Sleet => "snow",
+        WeatherCondition.SandDust => "haze",
+        WeatherCondition.Hot => "clear-day",
+        WeatherCondition.Cold => "snow",
         _ => "not-available",
     }) + extension;
 

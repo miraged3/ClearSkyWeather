@@ -14,17 +14,17 @@
     </Style>
     <Style x:Key="SettingsDescriptionStyle" TargetType="TextBlock"
       BasedOn="{StaticResource OverlayTextStyle}">
-      <Setter Property="FontSize" Value="12" />
-      <Setter Property="Opacity" Value="0.64" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="Opacity" Value="0.74" />
       <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
     <Style x:Key="SettingsComboBoxStyle" TargetType="ComboBox"
       BasedOn="{StaticResource DefaultComboBoxStyle}">
       <Setter Property="MinHeight" Value="40" />
       <Setter Property="FontSize" Value="14" />
-      <Setter Property="Foreground" Value="{ThemeResource AppOverlayForegroundBrush}" />
+      <Setter Property="Foreground" Value="{ThemeResource AppControlForegroundBrush}" />
       <Setter Property="Background" Value="{ThemeResource AppCardSecondaryBackgroundBrush}" />
-      <Setter Property="BorderBrush" Value="{ThemeResource AppOverlayForegroundMutedBrush}" />
+      <Setter Property="BorderBrush" Value="{ThemeResource AppControlBorderBrush}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="8" />
     </Style>
@@ -32,9 +32,10 @@
       BasedOn="{StaticResource DefaultTextBoxStyle}">
       <Setter Property="MinHeight" Value="40" />
       <Setter Property="FontSize" Value="14" />
-      <Setter Property="Foreground" Value="{ThemeResource AppOverlayForegroundBrush}" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Foreground" Value="{ThemeResource AppControlForegroundBrush}" />
       <Setter Property="Background" Value="{ThemeResource AppCardSecondaryBackgroundBrush}" />
-      <Setter Property="BorderBrush" Value="{ThemeResource AppOverlayForegroundMutedBrush}" />
+      <Setter Property="BorderBrush" Value="{ThemeResource AppControlBorderBrush}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="8" />
     </Style>
@@ -42,9 +43,10 @@
       BasedOn="{StaticResource DefaultPasswordBoxStyle}">
       <Setter Property="MinHeight" Value="40" />
       <Setter Property="FontSize" Value="14" />
-      <Setter Property="Foreground" Value="{ThemeResource AppOverlayForegroundBrush}" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Foreground" Value="{ThemeResource AppControlForegroundBrush}" />
       <Setter Property="Background" Value="{ThemeResource AppCardSecondaryBackgroundBrush}" />
-      <Setter Property="BorderBrush" Value="{ThemeResource AppOverlayForegroundMutedBrush}" />
+      <Setter Property="BorderBrush" Value="{ThemeResource AppControlBorderBrush}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="8" />
     </Style>
@@ -59,61 +61,16 @@
   <ScrollViewer HorizontalContentAlignment="Stretch"
     HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
     <Grid x:Name="RootLayout" MaxWidth="1120" Padding="20,24,20,48"
-      HorizontalAlignment="Stretch">
-      <VisualStateManager.VisualStateGroups>
-        <VisualStateGroup>
-          <VisualState x:Name="Narrow" />
-          <VisualState x:Name="Wide">
-            <VisualState.StateTriggers>
-              <AdaptiveTrigger MinWindowWidth="720" />
-            </VisualState.StateTriggers>
-            <VisualState.Setters>
-              <Setter Target="RootLayout.Padding" Value="40,36,40,64" />
-              <Setter Target="TemperatureUnitSelector.(Grid.Row)" Value="0" />
-              <Setter Target="TemperatureUnitSelector.(Grid.Column)" Value="1" />
-              <Setter Target="TemperatureUnitSelector.Width" Value="220" />
-              <Setter Target="TemperatureUnitSelector.Margin" Value="0" />
-              <Setter Target="TemperatureUnitSelector.HorizontalAlignment" Value="Right" />
-              <Setter Target="ThemeSelector.(Grid.Row)" Value="0" />
-              <Setter Target="ThemeSelector.(Grid.Column)" Value="1" />
-              <Setter Target="ThemeSelector.Width" Value="220" />
-              <Setter Target="ThemeSelector.Margin" Value="0" />
-              <Setter Target="ThemeSelector.HorizontalAlignment" Value="Right" />
-              <Setter Target="BackgroundModeSelector.(Grid.Row)" Value="0" />
-              <Setter Target="BackgroundModeSelector.(Grid.Column)" Value="1" />
-              <Setter Target="BackgroundModeSelector.Width" Value="220" />
-              <Setter Target="BackgroundModeSelector.Margin" Value="0" />
-              <Setter Target="BackgroundModeSelector.HorizontalAlignment" Value="Right" />
-              <Setter Target="RenderQualitySelector.(Grid.Row)" Value="0" />
-              <Setter Target="RenderQualitySelector.(Grid.Column)" Value="1" />
-              <Setter Target="RenderQualitySelector.Width" Value="220" />
-              <Setter Target="RenderQualitySelector.Margin" Value="0" />
-              <Setter Target="RenderQualitySelector.HorizontalAlignment" Value="Right" />
-              <Setter Target="BackgroundActions.(Grid.Row)" Value="0" />
-              <Setter Target="BackgroundActions.(Grid.Column)" Value="1" />
-              <Setter Target="BackgroundActions.Margin" Value="0" />
-              <Setter Target="BackgroundActions.HorizontalAlignment" Value="Right" />
-              <Setter Target="ProviderSelector.(Grid.Row)" Value="0" />
-              <Setter Target="ProviderSelector.(Grid.Column)" Value="1" />
-              <Setter Target="ProviderSelector.Width" Value="220" />
-              <Setter Target="ProviderSelector.Margin" Value="0" />
-              <Setter Target="ProviderSelector.HorizontalAlignment" Value="Right" />
-              <Setter Target="SaveButton.(Grid.Row)" Value="0" />
-              <Setter Target="SaveButton.(Grid.Column)" Value="1" />
-              <Setter Target="SaveButton.Width" Value="Auto" />
-              <Setter Target="SaveButton.Margin" Value="0" />
-              <Setter Target="SaveButton.HorizontalAlignment" Value="Right" />
-            </VisualState.Setters>
-          </VisualState>
-        </VisualStateGroup>
-      </VisualStateManager.VisualStateGroups>
-
+      HorizontalAlignment="Stretch" SizeChanged="OnRootLayoutSizeChanged">
       <StackPanel Spacing="0">
-        <StackPanel Margin="0,0,0,34" Spacing="4">
+        <StackPanel Margin="0,0,0,30" Spacing="5">
           <TextBlock Text="设置" Style="{StaticResource OverlayTextStyle}"
             FontSize="28" FontWeight="SemiBold" />
           <TextBlock Text="调整天气的显示方式、更新行为与数据服务。"
             Style="{StaticResource SettingsDescriptionStyle}" />
+          <TextBlock Text="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
+            Style="{StaticResource SettingsDescriptionStyle}"
+            Visibility="{x:Bind ViewModel.StatusMessageVisibility, Mode=OneWay}" />
         </StackPanel>
 
         <StackPanel>
@@ -137,17 +94,15 @@
               <TextBlock Text="应用于当前天气和所有预报温度。"
                 Style="{StaticResource SettingsDescriptionStyle}" />
             </StackPanel>
-            <ComboBox x:Name="TemperatureUnitSelector" Grid.Row="1"
+            <RadioButtons x:Name="TemperatureUnitSelector" Grid.Row="1"
               Margin="0,12,0,6" HorizontalAlignment="Stretch"
-              Style="{StaticResource SettingsComboBoxStyle}"
+              MaxColumns="2"
+              Foreground="{ThemeResource AppOverlayForegroundBrush}"
               SelectedIndex="{x:Bind ViewModel.SelectedTemperatureUnitIndex, Mode=TwoWay}">
-              <ComboBoxItem Content="摄氏度（°C）" />
-              <ComboBoxItem Content="华氏度（°F）" />
-            </ComboBox>
+              <RadioButton Content="摄氏度 °C" />
+              <RadioButton Content="华氏度 °F" />
+            </RadioButtons>
           </Grid>
-
-          <Rectangle Height="1" Fill="{ThemeResource AppOverlayForegroundBrush}"
-            Opacity="0.14" />
 
           <Grid MinHeight="76" ColumnSpacing="24">
             <Grid.RowDefinitions>
@@ -163,18 +118,16 @@
               <TextBlock Text="跟随 Windows，或固定使用浅色、深色控件。"
                 Style="{StaticResource SettingsDescriptionStyle}" />
             </StackPanel>
-            <ComboBox x:Name="ThemeSelector" Grid.Row="1"
+            <RadioButtons x:Name="ThemeSelector" Grid.Row="1"
               Margin="0,12,0,6" HorizontalAlignment="Stretch"
-              Style="{StaticResource SettingsComboBoxStyle}"
+              MaxColumns="3"
+              Foreground="{ThemeResource AppOverlayForegroundBrush}"
               SelectedIndex="{x:Bind ViewModel.SelectedThemeIndex, Mode=TwoWay}">
-              <ComboBoxItem Content="跟随系统" />
-              <ComboBoxItem Content="浅色" />
-              <ComboBoxItem Content="深色" />
-            </ComboBox>
+              <RadioButton Content="跟随系统" />
+              <RadioButton Content="浅色" />
+              <RadioButton Content="深色" />
+            </RadioButtons>
           </Grid>
-
-          <Rectangle Height="1" Fill="{ThemeResource AppOverlayForegroundBrush}"
-            Opacity="0.14" />
 
           <Grid MinHeight="76" ColumnSpacing="24" Visibility="Collapsed">
             <Grid.RowDefinitions>
@@ -199,9 +152,6 @@
               <ComboBoxItem Content="天气动画" />
             </ComboBox>
           </Grid>
-
-          <Rectangle Height="1" Fill="{ThemeResource AppOverlayForegroundBrush}"
-            Opacity="0.14" Visibility="Collapsed" />
 
           <Grid MinHeight="76" ColumnSpacing="24" Visibility="Collapsed">
             <Grid.RowDefinitions>
@@ -228,9 +178,6 @@
             </ComboBox>
           </Grid>
 
-          <Rectangle Height="1" Fill="{ThemeResource AppOverlayForegroundBrush}"
-            Opacity="0.14" Visibility="Collapsed" />
-
           <Grid MinHeight="82" ColumnSpacing="24">
             <Grid.RowDefinitions>
               <RowDefinition Height="Auto" />
@@ -249,8 +196,17 @@
             <StackPanel x:Name="BackgroundActions" Grid.Row="1"
               Margin="0,12,0,6" Orientation="Horizontal" Spacing="8"
               HorizontalAlignment="Left">
+              <Border Width="64" Height="40" CornerRadius="6"
+                Background="{ThemeResource AppCardSecondaryBackgroundBrush}"
+                BorderBrush="{ThemeResource AppControlBorderBrush}"
+                BorderThickness="1">
+                <Image x:Name="BackgroundPreviewImage"
+                  Stretch="UniformToFill"
+                  AutomationProperties.AccessibilityView="Raw" />
+              </Border>
               <Button Padding="14,7" Click="OnChooseBackgroundClick"
                 Background="{ThemeResource AppCardSecondaryBackgroundBrush}"
+                Foreground="{ThemeResource AppControlForegroundBrush}"
                 BorderThickness="0"
                 CornerRadius="{ThemeResource ControlCornerRadius}"
                 AutomationProperties.Name="选择并裁切背景图片">
@@ -260,7 +216,7 @@
                 </StackPanel>
               </Button>
               <Button x:Name="ResetBackgroundButton" Padding="12,7"
-                Click="OnResetBackgroundClick" IsEnabled="False"
+                Click="OnResetBackgroundClick" Visibility="Collapsed"
                 Background="Transparent" BorderThickness="0"
                 Foreground="{ThemeResource AppOverlayForegroundBrush}"
                 AutomationProperties.Name="恢复默认背景图片">
@@ -270,8 +226,7 @@
           </Grid>
         </StackPanel>
 
-        <Rectangle Height="1" Margin="0,28" Visibility="Collapsed"
-          Fill="{ThemeResource AppOverlayForegroundBrush}" Opacity="0.24" />
+        <Border Height="52" Visibility="Collapsed" />
 
         <StackPanel Visibility="Collapsed">
           <Grid Margin="0,0,0,14" ColumnSpacing="24">
@@ -403,8 +358,7 @@
           </Border>
         </StackPanel>
 
-        <Rectangle Height="1" Margin="0,28"
-          Fill="{ThemeResource AppOverlayForegroundBrush}" Opacity="0.24" />
+        <Border Height="52" />
 
         <StackPanel>
           <StackPanel Margin="0,0,0,12" Spacing="3">
@@ -428,9 +382,6 @@
               AutomationProperties.Name="启动时更新天气" />
           </Grid>
 
-          <Rectangle Height="1" Fill="{ThemeResource AppOverlayForegroundBrush}"
-            Opacity="0.14" />
-
           <Grid MinHeight="82" ColumnSpacing="24">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="*" />
@@ -452,8 +403,7 @@
           </Grid>
         </StackPanel>
 
-        <Rectangle Height="1" Margin="0,28"
-          Fill="{ThemeResource AppOverlayForegroundBrush}" Opacity="0.24" />
+        <Border Height="52" />
 
         <StackPanel>
           <StackPanel Margin="0,0,0,12" Spacing="3">
@@ -485,9 +435,9 @@
             </ComboBox>
           </Grid>
 
-          <Border MaxWidth="760" Margin="0,18,0,4" Padding="18,2,0,2"
+          <Border x:Name="ProviderSettingsPanel" Margin="0,18,0,4" Padding="18,2,0,2"
             HorizontalAlignment="Stretch"
-            BorderBrush="{ThemeResource AppOverlayForegroundMutedBrush}"
+            BorderBrush="{ThemeResource AppControlBorderBrush}"
             BorderThickness="2,0,0,0"
             Visibility="{x:Bind ViewModel.QWeatherSettingsVisibility, Mode=OneWay}">
             <StackPanel Spacing="16">
@@ -516,36 +466,11 @@
               </StackPanel>
             </StackPanel>
           </Border>
-        </StackPanel>
-
-        <Rectangle Height="1" Margin="0,30,0,0"
-          Fill="{ThemeResource AppOverlayForegroundBrush}" Opacity="0.24" />
-
-        <Grid Margin="0,24,0,0" ColumnSpacing="24">
-          <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-          </Grid.RowDefinitions>
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="Auto" />
-          </Grid.ColumnDefinitions>
-          <TextBlock Text="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
+          <TextBlock Margin="0,12,0,0"
+            Text="{x:Bind ViewModel.ServiceStatusMessage, Mode=OneWay}"
             Style="{StaticResource SettingsDescriptionStyle}"
-            VerticalAlignment="Center" />
-          <Button x:Name="SaveButton" Grid.Row="1"
-            Margin="0,16,0,0" Padding="18,9"
-            HorizontalAlignment="Stretch"
-            Command="{x:Bind ViewModel.SaveCommand}"
-            Style="{StaticResource AccentButtonStyle}"
-            AutomationProperties.Name="保存设置">
-            <StackPanel Orientation="Horizontal" Spacing="8"
-              HorizontalAlignment="Center">
-              <FontIcon Glyph="&#xE74E;" FontSize="14" />
-              <TextBlock Text="保存设置" />
-            </StackPanel>
-          </Button>
-        </Grid>
+            Visibility="{x:Bind ViewModel.ServiceStatusMessageVisibility, Mode=OneWay}" />
+        </StackPanel>
       </StackPanel>
     </Grid>
   </ScrollViewer>

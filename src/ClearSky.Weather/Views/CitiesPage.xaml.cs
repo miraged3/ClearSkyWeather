@@ -2,6 +2,7 @@ using ClearSky.Weather.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Windows.System;
 
 namespace ClearSky.Weather.Views;
 
@@ -21,7 +22,7 @@ public sealed partial class CitiesPage : Page
 
     private void OnCurrentLocationChanged(object? sender, EventArgs e)
     {
-        Frame.Navigate(typeof(HomePage));
+        Frame.Navigate(typeof(HomePage), HomeNavigationMode.RefreshWeather);
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
@@ -107,6 +108,23 @@ public sealed partial class CitiesPage : Page
         if (sender is Button { Tag: SavedLocationItem item })
         {
             ViewModel.RemoveSavedLocationCommand.Execute(item);
+        }
+    }
+
+    private async void OnLocationSettingsClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var launched = await Launcher.LaunchUriAsync(
+                new Uri("ms-settings:privacy-location"));
+            if (!launched)
+            {
+                ViewModel.StatusMessage = "无法打开 Windows 位置设置。";
+            }
+        }
+        catch (Exception)
+        {
+            ViewModel.StatusMessage = "无法打开 Windows 位置设置。";
         }
     }
 }

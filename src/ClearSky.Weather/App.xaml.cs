@@ -133,5 +133,6 @@ public partial class App : Application
             AppThemePreference.Dark => ElementTheme.Dark,
             _ => ElementTheme.Default,
         };
+        MainWindow?.ApplyThemePalette();
     }
 }

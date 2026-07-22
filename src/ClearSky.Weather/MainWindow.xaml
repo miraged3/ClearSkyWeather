@@ -12,10 +12,19 @@
     <Grid x:Name="BackgroundHost" Grid.RowSpan="2" IsHitTestVisible="False">
       <Image x:Name="BackgroundImage" Opacity="1"
         Stretch="UniformToFill" IsHitTestVisible="False"
+        RenderTransformOrigin="0.5,0.5"
         AutomationProperties.AccessibilityView="Raw">
-        <Image.OpacityTransition>
-          <ScalarTransition Duration="0:0:0.2" />
-        </Image.OpacityTransition>
+        <Image.RenderTransform>
+          <ScaleTransform x:Name="BackgroundImageScale" ScaleX="1" ScaleY="1" />
+        </Image.RenderTransform>
+      </Image>
+      <Image x:Name="IncomingBackgroundImage" Opacity="0"
+        Stretch="UniformToFill" IsHitTestVisible="False"
+        RenderTransformOrigin="0.5,0.5"
+        AutomationProperties.AccessibilityView="Raw">
+        <Image.RenderTransform>
+          <ScaleTransform x:Name="IncomingBackgroundImageScale" ScaleX="1" ScaleY="1" />
+        </Image.RenderTransform>
       </Image>
       <Grid x:Name="ReadabilityOverlay" IsHitTestVisible="False"
         Background="{ThemeResource AppOverlayReadabilityBrush}"

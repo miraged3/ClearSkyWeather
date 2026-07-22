@@ -11,7 +11,7 @@ namespace ClearSky.Weather;
 [ClassInterface(ClassInterfaceType.None)]
 [Guid(TaskClassId)]
 [ComSourceInterfaces(typeof(IBackgroundTask))]
-public sealed class WeatherAlertBackgroundTask : IBackgroundTask
+public sealed partial class WeatherAlertBackgroundTask : IBackgroundTask
 {
     public const string TaskClassId = "2E1BCB66-EAB6-4E3D-845F-260EF64A4B10";
     public const string ServerArgument = "-RegisterForWeatherAlertTaskServer";

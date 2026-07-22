@@ -79,10 +79,12 @@ public sealed class WeatherSceneRenderer
             _targetWindSpeed = (float)scene.WindSpeedKilometersPerHour;
             _windDirection = (float)scene.WindDirectionDegrees;
             _targetRainAmount = scene.Condition is WeatherCondition.Rain
-                or WeatherCondition.Thunderstorm ? 1 : 0;
-            _targetSnowAmount = scene.Condition == WeatherCondition.Snow ? 1 : 0;
+                or WeatherCondition.Thunderstorm or WeatherCondition.Hail
+                or WeatherCondition.FreezingRain or WeatherCondition.Sleet ? 1 : 0;
+            _targetSnowAmount = scene.Condition is WeatherCondition.Snow
+                or WeatherCondition.Sleet ? 1 : 0;
             _targetFogAmount = scene.Condition is WeatherCondition.Fog
-                or WeatherCondition.Haze
+                or WeatherCondition.Haze or WeatherCondition.SandDust
                 ? Math.Clamp((float)(1 - (scene.VisibilityKilometers / 18)), 0.35f, 0.9f)
                 : 0;
         }

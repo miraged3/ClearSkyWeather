@@ -12,5 +12,11 @@ public enum WeatherCondition
     Snow,
     Fog,
     Haze,
+    Hail,
+    FreezingRain,
+    Sleet,
+    SandDust,
+    Hot,
+    Cold,
 }
 

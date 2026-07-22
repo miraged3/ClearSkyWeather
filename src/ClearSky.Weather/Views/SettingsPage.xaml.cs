@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Storage.Pickers;
 
 namespace ClearSky.Weather.Views;
@@ -33,6 +34,49 @@ public sealed partial class SettingsPage : Page
 
     public SettingsViewModel ViewModel { get; }
 
+    private void OnRootLayoutSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var isWide = e.NewSize.Width >= 760;
+        RootLayout.Padding = isWide
+            ? new Thickness(40, 36, 40, 64)
+            : new Thickness(20, 24, 20, 48);
+        SetResponsiveControlLayout(TemperatureUnitSelector, isWide, 300);
+        SetResponsiveControlLayout(ThemeSelector, isWide, 300);
+        SetResponsiveControlLayout(BackgroundModeSelector, isWide, 220);
+        SetResponsiveControlLayout(RenderQualitySelector, isWide, 220);
+        SetResponsiveControlLayout(ProviderSelector, isWide, 280);
+
+        Grid.SetRow(BackgroundActions, isWide ? 0 : 1);
+        Grid.SetColumn(BackgroundActions, isWide ? 1 : 0);
+        BackgroundActions.Margin = isWide
+            ? new Thickness(0)
+            : new Thickness(0, 12, 0, 6);
+        BackgroundActions.HorizontalAlignment = isWide
+            ? HorizontalAlignment.Right
+            : HorizontalAlignment.Left;
+
+        ProviderSettingsPanel.Width = isWide ? 760 : double.NaN;
+        ProviderSettingsPanel.HorizontalAlignment = isWide
+            ? HorizontalAlignment.Left
+            : HorizontalAlignment.Stretch;
+    }
+
+    private static void SetResponsiveControlLayout(
+        FrameworkElement control,
+        bool isWide,
+        double wideWidth)
+    {
+        Grid.SetRow(control, isWide ? 0 : 1);
+        Grid.SetColumn(control, isWide ? 1 : 0);
+        control.Width = isWide ? wideWidth : double.NaN;
+        control.Margin = isWide
+            ? new Thickness(0)
+            : new Thickness(0, 12, 0, 6);
+        control.HorizontalAlignment = isWide
+            ? HorizontalAlignment.Right
+            : HorizontalAlignment.Stretch;
+    }
+
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         _isLoaded = true;
@@ -47,6 +91,7 @@ public sealed partial class SettingsPage : Page
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         _isLoaded = false;
+        ViewModel.Dispose();
     }
 
     private void OnDiagnosticsTimerTick(object? sender, object e) =>
@@ -283,11 +328,36 @@ public sealed partial class SettingsPage : Page
 
     private async Task UpdateBackgroundStateAsync()
     {
-        var hasCustomBackground =
-            await AppBackgroundStorage.GetCustomBackgroundFileAsync() is not null;
+        var customBackground = await AppBackgroundStorage.GetCustomBackgroundFileAsync();
+        var hasCustomBackground = customBackground is not null;
         BackgroundStatusText.Text = hasCustomBackground
             ? "正在使用自定义背景图片。"
             : "正在使用应用默认背景。";
-        ResetBackgroundButton.IsEnabled = hasCustomBackground;
+        ResetBackgroundButton.Visibility = hasCustomBackground
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+        try
+        {
+            if (customBackground is not null)
+            {
+                var preview = new BitmapImage();
+                using var stream = await customBackground.OpenReadAsync();
+                await preview.SetSourceAsync(stream);
+                BackgroundPreviewImage.Source = preview;
+            }
+            else
+            {
+                var assetPath = WeatherBackgroundSelector.GetAssetPath(
+                    _sceneStateService.Current.Condition,
+                    WeatherPresentation.IsDaytime(_sceneStateService.Current.LocalTime));
+                BackgroundPreviewImage.Source = new BitmapImage(
+                    new Uri($"ms-appx:///{assetPath}"));
+            }
+        }
+        catch (Exception)
+        {
+            BackgroundPreviewImage.Source = null;
+        }
     }
 }

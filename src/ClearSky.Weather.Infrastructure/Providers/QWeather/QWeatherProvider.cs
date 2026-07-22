@@ -342,19 +342,8 @@ public sealed class QWeatherProvider(
         _ => WeatherAlertSeverity.Unknown,
     };
 
-    private static WeatherCondition MapCondition(string icon) => icon switch
-    {
-        "100" or "150" => WeatherCondition.Clear,
-        "101" or "102" or "151" or "152" => WeatherCondition.PartlyCloudy,
-        "103" or "153" => WeatherCondition.Cloudy,
-        "104" => WeatherCondition.Overcast,
-        "302" or "303" or "304" => WeatherCondition.Thunderstorm,
-        _ when icon.StartsWith('3') => WeatherCondition.Rain,
-        _ when icon.StartsWith('4') => WeatherCondition.Snow,
-        "500" or "501" => WeatherCondition.Fog,
-        _ when icon.StartsWith('5') => WeatherCondition.Haze,
-        _ => WeatherCondition.Unknown,
-    };
+    private static WeatherCondition MapCondition(string icon) =>
+        QWeatherConditionMapper.Map(icon);
 
     private static double ParseDouble(string value, string fieldName) =>
         double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var result)

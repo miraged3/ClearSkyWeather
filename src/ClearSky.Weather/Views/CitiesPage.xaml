@@ -162,7 +162,7 @@
                 </StackPanel>
               </Button>
               <HyperlinkButton Content="位置设置"
-                NavigateUri="ms-settings:privacy-location"
+                Click="OnLocationSettingsClick"
                 Padding="8,6"
                 Foreground="{ThemeResource AppOverlayForegroundBrush}"
                 FontSize="13" Opacity="0.72" />

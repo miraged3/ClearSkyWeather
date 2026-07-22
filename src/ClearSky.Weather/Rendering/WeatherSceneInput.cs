@@ -43,9 +43,11 @@ public sealed record WeatherSceneInput(
         WeatherCondition.PartlyCloudy => 0.42,
         WeatherCondition.Cloudy => 0.68,
         WeatherCondition.Overcast => 0.92,
-        WeatherCondition.Rain or WeatherCondition.Thunderstorm => 0.88,
-        WeatherCondition.Snow => 0.82,
-        WeatherCondition.Fog or WeatherCondition.Haze => 0.72,
+        WeatherCondition.Rain or WeatherCondition.Thunderstorm
+            or WeatherCondition.Hail or WeatherCondition.FreezingRain => 0.88,
+        WeatherCondition.Snow or WeatherCondition.Sleet or WeatherCondition.Cold => 0.82,
+        WeatherCondition.Fog or WeatherCondition.Haze or WeatherCondition.SandDust => 0.72,
+        WeatherCondition.Hot => 0.08,
         _ => 0.55,
     };
 }
