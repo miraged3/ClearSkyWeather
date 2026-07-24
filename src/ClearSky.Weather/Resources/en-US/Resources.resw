@@ -94,6 +94,7 @@
   <data name="BigDataCloudAboutDescription.Text" xml:space="preserve"><value>Resolves the device location to a city or locality name.</value></data>
   <data name="LegalSectionTitle.Text" xml:space="preserve"><value>Privacy, licenses, and support</value></data>
   <data name="PrivacyPolicyButton.Content" xml:space="preserve"><value>Privacy policy</value></data>
+  <data name="ProjectLicenseButton.Content" xml:space="preserve"><value>MIT License</value></data>
   <data name="ThirdPartyNoticesButton.Content" xml:space="preserve"><value>Third-party licenses and notices</value></data>
   <data name="FeedbackButton.Content" xml:space="preserve"><value>Send feedback</value></data>
   <data name="ProjectHomepageButton.Content" xml:space="preserve"><value>Project homepage</value></data>

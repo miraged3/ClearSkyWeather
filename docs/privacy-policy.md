@@ -98,7 +98,7 @@
 
 隐私问题、意见或权利请求可联系发布者 Mirage：
 
-<https://git.miraged.fun/mirage/weather/issues>
+<https://github.com/miraged3/ClearSkyWeather/issues>
 
 请勿在公开问题中提交精确位置、API Key 或其他敏感信息；如需提供此类信息，请先请求非公开联系方式。
 
@@ -204,6 +204,6 @@ This policy may be updated when the App's features or data practices change. The
 
 For privacy questions, feedback, or rights requests, contact the publisher, Mirage:
 
-<https://git.miraged.fun/mirage/weather/issues>
+<https://github.com/miraged3/ClearSkyWeather/issues>
 
 Do not post precise location, API Keys, or other sensitive information in a public issue. If such information is necessary, first request a private contact method.

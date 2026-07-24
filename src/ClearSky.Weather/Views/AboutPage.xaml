@@ -131,16 +131,19 @@
           <TextBlock x:Uid="LegalSectionTitle" Text="隐私、许可与支持"
             Style="{StaticResource OverlaySectionTitleStyle}" />
           <HyperlinkButton x:Uid="PrivacyPolicyButton" Content="隐私声明"
-            NavigateUri="https://git.miraged.fun/mirage/weather/src/branch/main/docs/privacy-policy.md"
+            NavigateUri="https://github.com/miraged3/ClearSkyWeather/blob/main/docs/privacy-policy.md"
+            Style="{StaticResource AboutLinkStyle}" />
+          <HyperlinkButton x:Uid="ProjectLicenseButton" Content="MIT 开源许可证"
+            NavigateUri="https://github.com/miraged3/ClearSkyWeather/blob/main/LICENSE"
             Style="{StaticResource AboutLinkStyle}" />
           <HyperlinkButton x:Uid="ThirdPartyNoticesButton" Content="第三方许可与声明"
-            NavigateUri="https://git.miraged.fun/mirage/weather/src/branch/main/docs/third-party-notices.md"
+            NavigateUri="https://github.com/miraged3/ClearSkyWeather/blob/main/docs/third-party-notices.md"
             Style="{StaticResource AboutLinkStyle}" />
           <HyperlinkButton x:Uid="FeedbackButton" Content="反馈问题"
-            NavigateUri="https://git.miraged.fun/mirage/weather/issues"
+            NavigateUri="https://github.com/miraged3/ClearSkyWeather/issues"
             Style="{StaticResource AboutLinkStyle}" />
           <HyperlinkButton x:Uid="ProjectHomepageButton" Content="项目主页"
-            NavigateUri="https://git.miraged.fun/mirage/weather"
+            NavigateUri="https://github.com/miraged3/ClearSkyWeather"
             Style="{StaticResource AboutLinkStyle}" />
         </StackPanel>
 

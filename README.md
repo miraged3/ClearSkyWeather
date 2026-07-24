@@ -1,26 +1,70 @@
-# 晴空天气（ClearSky Weather）
+<div align="center">
+  <img src="eng/branding/clearsky-icon-preview.png" alt="晴空天气图标" width="128" />
+  <h1>晴空天气</h1>
+  <p>一款简洁、原生、注重隐私的 Windows 天气应用。</p>
+  <p>
+    <strong>Windows 10 1809+</strong> ·
+    <strong>WinUI 3</strong> ·
+    <strong>.NET 10</strong> ·
+    <strong>版本 0.0.1</strong>
+  </p>
+  <p>
+    <a href="docs/privacy-policy.md">隐私声明</a> ·
+    <a href="docs/third-party-notices.md">第三方许可</a> ·
+    <a href="LICENSE">MIT License</a> ·
+    <a href="https://github.com/miraged3/ClearSkyWeather/issues">问题反馈</a>
+  </p>
+</div>
 
-原生 Windows 天气应用。当前仓库包含 WinUI 3、MVVM、SQLite、单项目 MSIX 和可替换天气供应商接口的首个可运行骨架。
+## 简介
 
-开发者：Mirage
+晴空天气（ClearSky Weather）是使用 WinUI 3 构建的原生 Windows 桌面天气应用。它提供当前天气、逐小时预报、七日预报、空气质量和天气预警，并支持多城市、设备定位、离线缓存和自定义背景。
 
-[隐私声明 / Privacy Policy](docs/privacy-policy.md)
+应用默认使用 Open-Meteo，无需注册账号或配置 API Key；也可以切换到和风天气，以使用其天气数据和预警能力。
 
-## 开发环境
+> [!NOTE]
+> 项目目前处于早期预览阶段。界面、配置格式和数据模型仍可能在后续版本中调整。
 
-- Windows 10 1809 或更高版本，建议 Windows 11。
-- Visual Studio 2026，安装 **WinUI application development** 工作负载；或安装 .NET 10 SDK 与 WinUI 3 CLI 模板。
-- Windows 开发者模式。
+## 功能
 
-## 构建
+- 当前天气、体感温度、湿度、风力、降水、气压和能见度
+- 24 小时逐小时预报和 7 天预报
+- 实时空气质量、主要污染物和健康建议
+- 天气预警详情及 Windows 通知（取决于所选数据服务）
+- 城市搜索、已保存城市和城市实时天气
+- 通过 Windows 位置权限使用设备当前位置
+- 根据天气自动切换背景，也可以选择并裁切自定义图片
+- 摄氏度与华氏度切换
+- 跟随系统、浅色和深色主题
+- 简体中文、English 和跟随系统语言
+- SQLite 本地缓存；网络不可用时优先展示已有数据
+- 窄窗口、高 DPI 和 Windows 文字缩放适配
+
+## 获取与运行
+
+Microsoft Store 版本尚未公开发布。目前请从源码构建应用。
+
+### 环境要求
+
+- Windows 10 版本 1809（Build 17763）或更高版本，推荐 Windows 11
+- [.NET SDK 10.0.100](https://dotnet.microsoft.com/download/dotnet/10.0) 或兼容的更新功能版本
+- Visual Studio，并安装 WinUI/Windows 应用开发工作负载；也可以使用命令行完成还原、构建和测试
+- 调试和旁加载时建议开启 Windows 开发者模式
+
+### 克隆与构建
 
 ```powershell
+git clone https://github.com/miraged3/ClearSkyWeather.git
+cd ClearSkyWeather
+
 dotnet restore ClearSky.Weather.sln
 dotnet build ClearSky.Weather.sln -c Debug -p:Platform=x64
 dotnet test tests/ClearSky.Weather.Tests/ClearSky.Weather.Tests.csproj -c Debug
 ```
 
-生成未签名 MSIX：
+使用 Visual Studio 打开 `ClearSky.Weather.sln`，选择 `x64` 或 `ARM64` 后即可启动调试。
+
+### 生成 MSIX
 
 ```powershell
 dotnet build src/ClearSky.Weather/ClearSky.Weather.csproj `
@@ -29,34 +73,70 @@ dotnet build src/ClearSky.Weather/ClearSky.Weather.csproj `
   -p:GenerateAppxPackageOnBuild=true
 ```
 
-默认天气数据来自 Open-Meteo，无需注册或配置 API Key，支持城市搜索、实时天气、24 小时预报、7 天预报和实时空气质量。免费公共接口仅适用于非商业用途并受调用频率限制；天气数据使用时须保留 Open-Meteo 署名。和风天气适配器仍可作为支持天气预警的可选数据源，真实凭据不得提交到仓库。
+生成的测试包位于 `src/ClearSky.Weather/AppPackages/`。仓库默认不包含发布证书，正式分发前需要使用自己的签名配置。
 
-应用首次运行时会先让用户选择“使用当前位置”或搜索城市，不会自动请求位置权限，也不会展示预设城市。选定位置后即可通过 Open-Meteo 获取真实天气。也可点击左下角“设置”，选择和风天气，填写专属 API Host 和 API Key 并保存。API Host 可以填写裸域名、`http://` 或 `https://` 地址，应用会统一规范为 HTTPS。设置会在下一次天气刷新时生效，无需重启应用。普通配置保存在应用本地设置中，API Key 保存在 Windows 凭据保险箱中。
+## 天气服务
 
-点击“城市”可以搜索城市并切换天气位置。用户选择过的城市会保存在本地，应用下次启动时自动恢复当前城市；城市搜索结果本身不会作为城市库批量保存。
+### Open-Meteo（默认）
 
-城市页也可以使用设备的大致位置。用户选择“使用当前位置”后，应用会在天气刷新时向 Windows 获取一次最新坐标，不会持续跟踪。坐标由独立的 BigDataCloud 反向地理编码服务解析，并按“城市, 区县/地方”的格式显示；解析结果随定位记录保存在本地。若位置权限被关闭或地名解析失败，原有城市保持不变，用户可以从城市页直接打开 Windows 位置设置。
+Open-Meteo 无需 API Key，开箱即用，提供城市搜索、当前天气、逐小时预报、每日预报和空气质量。
 
-天气快照按城市和天气服务分别缓存在 SQLite 中，有效期为 10 分钟；空气质量使用独立缓存，有效期为 30 分钟。应用启动时会先显示本地快照；缓存过期后自动联网更新，更新失败时继续显示上次保存的数据。点击首页“刷新天气”会立即尝试获取最新数据。
+Open-Meteo 公共接口的许可、署名和调用限制以其[官方条款](https://open-meteo.com/en/terms)为准。商业分发前请确认所使用端点和套餐满足你的使用场景。
 
-首页突出当前温度和天气状态，并以紧凑指标展示体感温度、湿度、风力、降水量、气压和能见度；下方依次展示实时空气质量、逐小时预报和 7 天预报。供应商没有提供的当前天气详情会自动隐藏。云量和露点仍保留在统一天气模型中，供后续详情视图使用。空气质量包含当地 AQI、等级、首要污染物、健康建议、PM2.5、PM10 和数据来源。布局支持窄窗口、系统主题和 Windows 文字缩放。
+### 和风天气（可选）
 
-天气状态使用随应用本地分发的 [Meteocons](https://github.com/basmilius/meteocons) 彩色图标。首页实时天气通过原生 Lottie 动画循环播放，小时和每日预报使用静态 SVG；系统关闭动画效果或动画无法渲染时自动显示静态图标。第三方资源许可见 [third-party-notices.md](docs/third-party-notices.md)。
+在应用的“设置 → 数据服务”中选择和风天气，并填写账户专属 API Host 和 API Key。API Key 保存在 Windows 凭据保险箱中，不会写入 `appsettings.json`。
 
-设置页可以切换应用语言（跟随系统、简体中文、English）、摄氏度/华氏度、跟随系统/浅色/深色主题，并决定打开应用时是否自动更新天气。切换语言后天气数据会立即按新语言刷新，完整界面语言在下次启动时生效；天气服务、城市搜索和 BigDataCloud 反向地理编码会分别自动使用对应的 `zh`、`zh-Hans` 或 `en` 参数。温度和主题在保存后生效；关闭自动更新时优先显示上次缓存，当前城市没有缓存时仍会进行首次获取，用户也可以随时点击“刷新天气”。
+### 位置与反向地理编码
 
-应用会记住上次关闭时的普通窗口大小，并在下次启动时按当前显示器的缩放比例恢复。恢复尺寸会限制在当前显示器工作区内；最大化状态可以恢复，最小化状态不会跨启动保留。
-
-当前城市存在生效预警时，首页显示预警横幅；点击预警可查看发布机构、有效时间、预警说明、预警标准、防御指南和数据来源。预警按城市和天气服务独立缓存 10 分钟，更新型预警会取代旧记录。
-
-设置页可以开启天气预警通知。应用在启动、切换城市和前台刷新时检查新的或更新的预警；应用关闭后，Windows 也会在联网且系统条件允许时定期检查默认城市。后台任务申请每 30 分钟运行一次，但实际时间由 Windows 根据电量、资源和用户的后台活动设置决定。同一预警不会重复通知，点击 Windows 通知可直接打开对应预警详情。
-
-Open-Meteo 免费公共 API 适合个人和非商业用途；商业发行前应切换到相应商业端点并遵守其许可和署名要求。桌面客户端中的 API Key 无法做到绝对保密，使用和风天气发布前应在控制台设置最小权限与调用限制。详细约束见 [Open-Meteo 官方条款](https://open-meteo.com/en/terms) 和 [和风天气对接规范](docs/qweather-integration.md)。
+应用仅在用户主动选择“使用当前位置”后请求 Windows 位置权限，不会持续跟踪设备。坐标会发送给天气服务，并通过 BigDataCloud 解析为可读地名。详细的数据处理方式见[隐私声明](docs/privacy-policy.md)。
 
 ## 项目结构
 
-- `src/ClearSky.Weather`：WinUI 3、ViewModel 与 MSIX 清单。
-- `src/ClearSky.Weather.Core`：供应商无关领域模型与接口。
-- `src/ClearSky.Weather.Infrastructure`：SQLite、Open-Meteo 及和风天气供应商适配器。
-- `tests/ClearSky.Weather.Tests`：核心与基础设施测试。
-- `docs`：技术设计和供应商对接文档。
+```text
+ClearSky.Weather.sln
+├─ src/
+│  ├─ ClearSky.Weather/                WinUI 3 界面、ViewModel、Windows 服务与 MSIX
+│  ├─ ClearSky.Weather.Core/           领域模型、格式化逻辑和供应商抽象
+│  └─ ClearSky.Weather.Infrastructure/ 数据服务适配器、地理编码和 SQLite 持久化
+├─ tests/
+│  └─ ClearSky.Weather.Tests/          单元测试与适配器契约测试
+├─ docs/                               隐私、第三方声明和技术文档
+└─ eng/                                品牌素材生成工具
+```
+
+核心层不依赖具体天气供应商。Open-Meteo、和风天气、缓存和地理编码均通过接口接入，界面只使用统一的天气模型。
+
+## 开发约定
+
+- 启用 Nullable 引用类型和 .NET 推荐代码分析规则
+- 编译警告视为错误
+- 新功能或缺陷修复应包含相应测试
+- UI 文案需要同步更新 `zh-CN` 和 `en-US` 资源
+- 不得在源码、日志、测试数据或 Issue 中提交 API Key、精确位置等敏感信息
+
+## 参与贡献
+
+欢迎提交 Issue 和 Pull Request。
+
+1. 在 Issue 中说明问题、使用场景或改动建议。
+2. Fork 仓库并从 `main` 创建功能分支。
+3. 完成修改并运行构建与测试。
+4. 提交 Pull Request，说明改动内容、验证方式以及涉及的界面变化。
+
+报告问题时，请提供 Windows 版本、应用版本和复现步骤；请勿公开上传 API Key、凭据或精确位置。
+
+## 数据来源与第三方组件
+
+- [Open-Meteo](https://open-meteo.com/)：天气、城市搜索和空气质量数据
+- [QWeather / 和风天气](https://www.qweather.com/)：可选天气服务和预警数据
+- [BigDataCloud](https://www.bigdatacloud.com/)：反向地理编码
+- [Meteocons](https://github.com/basmilius/meteocons)：天气图标与动画素材
+
+完整版权及许可信息见[第三方许可与声明](docs/third-party-notices.md)。天气和预警信息仅供参考；涉及人身与财产安全时，请以当地官方机构发布的信息为准。
+
+## 许可证
+
+本项目采用 [MIT License](LICENSE) 开源。
+
+第三方组件、天气图标和动画素材不因本项目采用 MIT License 而改变其原有许可，具体信息见[第三方许可与声明](docs/third-party-notices.md)。

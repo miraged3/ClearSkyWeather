@@ -94,6 +94,7 @@
   <data name="BigDataCloudAboutDescription.Text" xml:space="preserve"><value>将设备位置解析为城市或地区名称。</value></data>
   <data name="LegalSectionTitle.Text" xml:space="preserve"><value>隐私、许可与支持</value></data>
   <data name="PrivacyPolicyButton.Content" xml:space="preserve"><value>隐私声明</value></data>
+  <data name="ProjectLicenseButton.Content" xml:space="preserve"><value>MIT 开源许可证</value></data>
   <data name="ThirdPartyNoticesButton.Content" xml:space="preserve"><value>第三方许可与声明</value></data>
   <data name="FeedbackButton.Content" xml:space="preserve"><value>反馈问题</value></data>
   <data name="ProjectHomepageButton.Content" xml:space="preserve"><value>项目主页</value></data>
