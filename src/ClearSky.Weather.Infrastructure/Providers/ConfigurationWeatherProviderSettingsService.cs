@@ -12,7 +12,7 @@ public sealed class ConfigurationWeatherProviderSettingsService(
     {
         var options = qWeatherOptions.Value;
         return new WeatherProviderSettings(
-            configuration["WeatherProviders:DefaultProvider"] ?? "mock",
+            NormalizeProviderId(configuration["WeatherProviders:DefaultProvider"]),
             new QWeatherRuntimeSettings(
                 options.Enabled,
                 options.BaseAddress,
@@ -26,4 +26,10 @@ public sealed class ConfigurationWeatherProviderSettingsService(
 
     public void Save(WeatherProviderSettings settings) =>
         throw new NotSupportedException("The configuration-backed weather settings are read-only.");
+
+    private static string NormalizeProviderId(string? providerId) =>
+        string.IsNullOrWhiteSpace(providerId) ||
+        string.Equals(providerId, "mock", StringComparison.OrdinalIgnoreCase)
+            ? "open-meteo"
+            : providerId;
 }

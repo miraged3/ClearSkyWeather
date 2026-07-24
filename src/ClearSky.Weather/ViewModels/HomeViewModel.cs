@@ -1,9 +1,9 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using ClearSky.Weather.Core.Models;
+using ClearSky.Weather.Core.Localization;
 using ClearSky.Weather.Core.Providers;
 using ClearSky.Weather.Services;
-using ClearSky.Weather.Rendering;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.UI.Xaml;
@@ -16,11 +16,12 @@ public partial class HomeViewModel(
     IWeatherFacade weatherFacade,
     IWeatherLocationStore locationStore,
     IDeviceLocationService deviceLocationService,
+    IReverseGeocodingService reverseGeocodingService,
     IWeatherAlertNotificationService alertNotificationService,
     IAppPreferencesService preferencesService,
-    IWeatherSceneStateService sceneStateService) : ObservableObject
+    IAppLanguageService languageService,
+    IWeatherBackgroundStateService backgroundStateService) : ObservableObject
 {
-    private static readonly WeatherLocation DefaultLocation = new("上海", 31.23, 121.47, "Asia/Shanghai");
     private static readonly (double Temperature, Color Color)[] TemperatureColorStops =
     [
         (-20, Color.FromArgb(255, 97, 87, 217)),
@@ -33,7 +34,7 @@ public partial class HomeViewModel(
     ];
 
     [ObservableProperty]
-    public partial string LocationName { get; set; } = DefaultLocation.DisplayName;
+    public partial string LocationName { get; set; } = string.Empty;
 
     [ObservableProperty]
     public partial string LocationContext { get; set; } = string.Empty;
@@ -45,7 +46,7 @@ public partial class HomeViewModel(
     public partial string Temperature { get; set; } = "--°";
 
     [ObservableProperty]
-    public partial string Condition { get; set; } = "正在准备天气数据";
+    public partial string Condition { get; set; } = string.Empty;
 
     [ObservableProperty]
     public partial Uri CurrentIconSource { get; set; } =
@@ -56,7 +57,7 @@ public partial class HomeViewModel(
         WeatherPresentation.GetAnimationSource(WeatherCondition.Unknown, isDaytime: true);
 
     [ObservableProperty]
-    public partial string CurrentIconDescription { get; set; } = "天气状况";
+    public partial string CurrentIconDescription { get; set; } = string.Empty;
 
     [ObservableProperty]
     public partial string FeelsLikeTemperature { get; set; } = "--°";
@@ -74,10 +75,10 @@ public partial class HomeViewModel(
     public partial string AirQualityAqi { get; set; } = "--";
 
     [ObservableProperty]
-    public partial string AirQualityCategory { get; set; } = "暂时无法获取空气质量";
+    public partial string AirQualityCategory { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial string AirQualityPrimaryPollutant { get; set; } = "首要污染物：无";
+    public partial string AirQualityPrimaryPollutant { get; set; } = string.Empty;
 
     [ObservableProperty]
     public partial string AirQualityAdvice { get; set; } = string.Empty;
@@ -98,7 +99,16 @@ public partial class HomeViewModel(
     public partial string WeatherAlertsMessage { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial string UpdatedAt { get; set; } = "尚未更新";
+    public partial string UpdatedAt { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string WeatherAttributionText { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial Uri? WeatherAttributionUri { get; set; }
+
+    [ObservableProperty]
+    public partial Visibility WeatherAttributionVisibility { get; set; } = Visibility.Collapsed;
 
     [ObservableProperty]
     public partial int WeatherDataVersion { get; set; }
@@ -109,6 +119,51 @@ public partial class HomeViewModel(
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(RefreshCommand))]
     public partial bool IsLoading { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LocationSetupVisibility))]
+    [NotifyPropertyChangedFor(nameof(WeatherContentVisibility))]
+    [NotifyCanExecuteChangedFor(nameof(UseCurrentLocationCommand))]
+    public partial bool NeedsLocationSetup { get; set; } = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LocationSetupMessageVisibility))]
+    public partial string LocationSetupMessage { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LocationSettingsVisibility))]
+    public partial bool ShowLocationSettings { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(UseCurrentLocationText))]
+    [NotifyPropertyChangedFor(nameof(LocationProgressVisibility))]
+    [NotifyPropertyChangedFor(nameof(LocationIconVisibility))]
+    [NotifyCanExecuteChangedFor(nameof(UseCurrentLocationCommand))]
+    public partial bool IsLocating { get; set; }
+
+    public Visibility LocationSetupVisibility =>
+        NeedsLocationSetup ? Visibility.Visible : Visibility.Collapsed;
+
+    public Visibility WeatherContentVisibility =>
+        NeedsLocationSetup ? Visibility.Collapsed : Visibility.Visible;
+
+    public Visibility LocationSetupMessageVisibility =>
+        string.IsNullOrWhiteSpace(LocationSetupMessage)
+            ? Visibility.Collapsed
+            : Visibility.Visible;
+
+    public Visibility LocationSettingsVisibility =>
+        ShowLocationSettings ? Visibility.Visible : Visibility.Collapsed;
+
+    public Visibility LocationProgressVisibility =>
+        IsLocating ? Visibility.Visible : Visibility.Collapsed;
+
+    public Visibility LocationIconVisibility =>
+        IsLocating ? Visibility.Collapsed : Visibility.Visible;
+
+    public string UseCurrentLocationText => IsLocating
+        ? T("正在获取位置…", "Getting location…")
+        : T("使用当前位置", "Use my location");
 
     public ObservableCollection<DailyForecastItem> DailyForecasts { get; } = [];
 
@@ -142,9 +197,69 @@ public partial class HomeViewModel(
     public Task LoadAsync(CancellationToken cancellationToken = default) =>
         RefreshCoreAsync(forceRefresh: false, isInitialLoad: true, cancellationToken);
 
+    public Task ForceRefreshAsync(CancellationToken cancellationToken = default) =>
+        RefreshCoreAsync(forceRefresh: true, isInitialLoad: false, cancellationToken);
+
     [RelayCommand(CanExecute = nameof(CanRefresh))]
     private Task RefreshAsync(CancellationToken cancellationToken) =>
-        RefreshCoreAsync(forceRefresh: true, isInitialLoad: false, cancellationToken);
+        ForceRefreshAsync(cancellationToken);
+
+    private bool CanUseCurrentLocation() => NeedsLocationSetup && !IsLocating;
+
+    [RelayCommand(CanExecute = nameof(CanUseCurrentLocation), IncludeCancelCommand = true)]
+    private async Task UseCurrentLocationAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            IsLocating = true;
+            ShowLocationSettings = false;
+            LocationSetupMessage = T(
+                "正在获取当前位置…",
+                "Getting your current location…");
+            var result = await deviceLocationService.GetCurrentLocationAsync(cancellationToken);
+            if (result.Status == DeviceLocationStatus.AccessDenied)
+            {
+                ShowLocationSettings = true;
+                LocationSetupMessage = T(
+                    "无法使用当前位置。请搜索城市，或在 Windows 设置中开启位置权限。",
+                    "Current location is unavailable. Search for a city or enable location access in Windows Settings.");
+                return;
+            }
+
+            if (result.Status != DeviceLocationStatus.Success || result.Location is null)
+            {
+                LocationSetupMessage = T(
+                    "暂时无法获取当前位置，请重试或搜索城市。",
+                    "Could not get your location. Try again or search for a city.");
+                return;
+            }
+
+            var location = await ResolveDeviceLocationNameAsync(
+                result.Location,
+                cancellationToken);
+            await locationStore.SaveAndSetDefaultAsync(location, cancellationToken);
+            NeedsLocationSetup = false;
+            ShowLocationSettings = false;
+            LocationSetupMessage = string.Empty;
+            await RefreshCoreAsync(
+                forceRefresh: true,
+                isInitialLoad: false,
+                cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception)
+        {
+            LocationSetupMessage = T(
+                "暂时无法获取当前位置，请重试或搜索城市。",
+                "Could not get your location. Try again or search for a city.");
+        }
+        finally
+        {
+            IsLocating = false;
+        }
+    }
 
     private async Task RefreshCoreAsync(
         bool forceRefresh,
@@ -155,9 +270,25 @@ public partial class HomeViewModel(
         {
             IsLoading = true;
             ErrorMessage = null;
-            var location = await locationStore.GetDefaultAsync(cancellationToken) ?? DefaultLocation;
-            location = await ResolveLegacyDeviceLocationNameAsync(location, cancellationToken);
-            var cachedQuery = new WeatherQuery(location, ForceRefresh: forceRefresh);
+            var location = await locationStore.GetDefaultAsync(cancellationToken);
+            if (location is null)
+            {
+                NeedsLocationSetup = true;
+                return;
+            }
+
+            NeedsLocationSetup = false;
+            ShowLocationSettings = false;
+            LocationSetupMessage = string.Empty;
+            LocationName = location.DisplayName;
+            LocationContext = location.IsDeviceLocation
+                ? T("当前位置", "Current location")
+                : string.Empty;
+            LocationContextVisibility = location.IsDeviceLocation
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            var cachedQuery = new WeatherQuery(
+                location, languageService.WeatherApiLanguage, ForceRefresh: forceRefresh);
             var cached = await weatherFacade.GetCachedWeatherAsync(cachedQuery, cancellationToken);
             if (cached is not null)
             {
@@ -172,7 +303,8 @@ public partial class HomeViewModel(
             }
 
             location = await RefreshDeviceLocationAsync(location, cancellationToken);
-            var query = new WeatherQuery(location, ForceRefresh: forceRefresh);
+            var query = new WeatherQuery(
+                location, languageService.WeatherApiLanguage, ForceRefresh: forceRefresh);
             var result = await weatherFacade.GetWeatherAsync(query, cancellationToken);
             ApplySnapshot(result.Snapshot with { Location = location });
             ApplyAirQualityStatus(result.AirQualityStatus);
@@ -193,7 +325,8 @@ public partial class HomeViewModel(
                 // Windows notification failures must not hide successfully loaded weather.
             }
             ErrorMessage = result.IsStale
-                ? "天气暂时无法更新，当前显示上次保存的数据。"
+                ? T("天气暂时无法更新，当前显示上次保存的数据。",
+                    "Weather could not be updated. Showing the last saved data.")
                 : null;
         }
         catch (OperationCanceledException)
@@ -201,41 +334,12 @@ public partial class HomeViewModel(
         }
         catch (Exception)
         {
-            ErrorMessage = "天气暂时无法更新，请稍后重试。";
+            ErrorMessage = T("天气暂时无法更新，请稍后重试。",
+                "Weather could not be updated. Please try again later.");
         }
         finally
         {
             IsLoading = false;
-        }
-    }
-
-    private async Task<WeatherLocation> ResolveLegacyDeviceLocationNameAsync(
-        WeatherLocation location,
-        CancellationToken cancellationToken)
-    {
-        if (!location.IsDeviceLocation ||
-            !string.Equals(location.DisplayName, "当前位置", StringComparison.Ordinal))
-        {
-            return location;
-        }
-
-        try
-        {
-            var resolvedLocation = await ResolveDeviceLocationNameAsync(location, cancellationToken);
-            if (resolvedLocation != location)
-            {
-                await locationStore.SaveAndSetDefaultAsync(resolvedLocation, cancellationToken);
-            }
-
-            return resolvedLocation;
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception)
-        {
-            return location;
         }
     }
 
@@ -282,20 +386,19 @@ public partial class HomeViewModel(
     {
         try
         {
-            var coordinates = string.Create(
-                CultureInfo.InvariantCulture,
-                $"{location.Longitude:0.00},{location.Latitude:0.00}");
-            var results = await weatherFacade.SearchLocationsAsync(
-                coordinates, "zh", cancellationToken);
-            if (results.Count == 0 || string.IsNullOrWhiteSpace(results[0].Location.DisplayName))
+            var result = await reverseGeocodingService.ReverseGeocodeAsync(
+                location.Latitude,
+                location.Longitude,
+                languageService.ReverseGeocodingLanguage,
+                cancellationToken);
+            if (result is null || string.IsNullOrWhiteSpace(result.DisplayName))
             {
                 return location;
             }
 
             return location with
             {
-                DisplayName = results[0].Location.DisplayName,
-                TimeZoneId = results[0].Location.TimeZoneId,
+                DisplayName = result.DisplayName,
             };
         }
         catch (OperationCanceledException)
@@ -310,11 +413,12 @@ public partial class HomeViewModel(
 
     private void ApplySnapshot(WeatherSnapshot snapshot)
     {
-        sceneStateService.Publish(WeatherSceneInput.FromSnapshot(snapshot));
+        NeedsLocationSetup = false;
+        backgroundStateService.Publish(WeatherBackgroundState.FromSnapshot(snapshot));
         var temperatureUnit = preferencesService.Load().TemperatureUnit;
         LocationName = snapshot.Location.DisplayName;
         var isDeviceLocation = snapshot.Location.IsDeviceLocation;
-        LocationContext = isDeviceLocation ? "当前位置" : string.Empty;
+        LocationContext = isDeviceLocation ? T("当前位置", "Current location") : string.Empty;
         LocationContextVisibility = isDeviceLocation
             ? Visibility.Visible
             : Visibility.Collapsed;
@@ -332,7 +436,10 @@ public partial class HomeViewModel(
         FeelsLikeTemperature = TemperatureFormatter.Format(
             snapshot.Current.FeelsLikeCelsius, temperatureUnit);
         Humidity = $"{snapshot.Current.HumidityPercent}%";
-        UpdatedAt = $"更新于 {snapshot.Current.ObservedAt:HH:mm}";
+        UpdatedAt = T(
+            $"更新于 {snapshot.Current.ObservedAt:HH:mm}",
+            $"Updated at {snapshot.Current.ObservedAt:HH:mm}");
+        ApplyWeatherAttribution(snapshot.ProviderId);
         ApplyWeatherDetails(snapshot.Current, temperatureUnit);
         ApplyAirQuality(snapshot.AirQuality);
         ApplyWeatherAlerts(snapshot.WeatherAlerts);
@@ -391,8 +498,13 @@ public partial class HomeViewModel(
                     0,
                     1);
             DailyForecasts.Add(new DailyForecastItem(
-                WeatherPresentation.GetDayLabel(forecast.Date, today),
-                forecast.Date.ToString("MM月dd日", CultureInfo.InvariantCulture),
+                WeatherPresentation.GetDayLabel(
+                    forecast.Date, today, languageService.WeatherApiLanguage),
+                forecast.Date.ToString(
+                    languageService.WeatherApiLanguage == "zh" ? "MM月dd日" : "MMM dd",
+                    languageService.WeatherApiLanguage == "zh"
+                        ? CultureInfo.GetCultureInfo("zh-CN")
+                        : CultureInfo.GetCultureInfo("en-US")),
                 forecast.Description,
                 TemperatureFormatter.FormatRange(
                     forecast.MinimumTemperatureCelsius,
@@ -441,14 +553,29 @@ public partial class HomeViewModel(
         }
     }
 
+    private void ApplyWeatherAttribution(string providerId)
+    {
+        var attribution = WeatherProviderAttributionCatalog.GetRequired(providerId);
+        WeatherAttributionText = T(
+            $"天气数据：{attribution.ChineseName}",
+            $"Weather data: {attribution.EnglishName}");
+        WeatherAttributionUri = attribution.WebsiteUri;
+        WeatherAttributionVisibility = Visibility.Visible;
+    }
+
     private void ApplyWeatherDetails(
         CurrentWeather current,
         TemperatureUnit temperatureUnit)
     {
         WeatherDetails.Clear();
         WeatherDetails.Add(new WeatherDetailItem(
-            "体感", TemperatureFormatter.Format(current.FeelsLikeCelsius, temperatureUnit)));
-        WeatherDetails.Add(new WeatherDetailItem("湿度", $"{current.HumidityPercent}%"));
+            T("体感", "Feels like"),
+            TemperatureFormatter.Format(current.FeelsLikeCelsius, temperatureUnit),
+            "\uE9CA"));
+        WeatherDetails.Add(new WeatherDetailItem(
+            T("湿度", "Humidity"),
+            $"{current.HumidityPercent}%",
+            "\uEB42"));
 
         var details = current.Details;
         if (details is null)
@@ -464,7 +591,7 @@ public partial class HomeViewModel(
         }
         if (!string.IsNullOrWhiteSpace(details.WindScale))
         {
-            windParts.Add($"{details.WindScale}级");
+            windParts.Add(T($"{details.WindScale}级", $"Force {details.WindScale}"));
         }
         if (details.WindSpeedKilometersPerHour is double windSpeed)
         {
@@ -472,22 +599,28 @@ public partial class HomeViewModel(
         }
         if (windParts.Count > 0)
         {
-            WeatherDetails.Add(new WeatherDetailItem("风", string.Join(" · ", windParts)));
+            WeatherDetails.Add(new WeatherDetailItem(
+                T("风", "Wind"),
+                string.Join(" · ", windParts),
+                "\uEBE6"));
         }
 
-        AddMetric("降水量", details.PrecipitationMillimeters, "mm");
-        AddMetric("气压", details.PressureHectopascals, "hPa");
-        AddMetric("能见度", details.VisibilityKilometers, "km");
+        AddMetric(T("降水量", "Precipitation"), details.PrecipitationMillimeters, "mm", "\uE753");
+        AddMetric(T("气压", "Pressure"), details.PressureHectopascals, "hPa", "\uEC4A");
+        AddMetric(T("能见度", "Visibility"), details.VisibilityKilometers, "km", "\uE890");
 
         WeatherDetailsVisibility = WeatherDetails.Count > 0
             ? Visibility.Visible
             : Visibility.Collapsed;
 
-        void AddMetric(string label, double? value, string unit)
+        void AddMetric(string label, double? value, string unit, string iconGlyph)
         {
             if (value is double metric)
             {
-                WeatherDetails.Add(new WeatherDetailItem(label, $"{metric:0.#} {unit}"));
+                WeatherDetails.Add(new WeatherDetailItem(
+                    label,
+                    $"{metric:0.#} {unit}",
+                    iconGlyph));
             }
         }
     }
@@ -498,8 +631,8 @@ public partial class HomeViewModel(
         {
             AirQualityVisibility = Visibility.Collapsed;
             AirQualityAqi = "--";
-            AirQualityCategory = "暂时无法获取空气质量";
-            AirQualityPrimaryPollutant = "首要污染物：无";
+            AirQualityCategory = T("暂时无法获取空气质量", "Air quality is unavailable");
+            AirQualityPrimaryPollutant = T("首要污染物：无", "Primary pollutant: None");
             AirQualityAdvice = string.Empty;
             Pm25Concentration = "--";
             Pm10Concentration = "--";
@@ -510,11 +643,12 @@ public partial class HomeViewModel(
         AirQualityVisibility = Visibility.Visible;
         AirQualityAqi = string.IsNullOrWhiteSpace(airQuality.Aqi) ? "--" : airQuality.Aqi;
         AirQualityCategory = string.IsNullOrWhiteSpace(airQuality.Category)
-            ? "空气质量"
+            ? T("空气质量", "Air quality")
             : airQuality.Category;
         AirQualityPrimaryPollutant = string.IsNullOrWhiteSpace(airQuality.PrimaryPollutant)
-            ? "首要污染物：无"
-            : $"首要污染物：{airQuality.PrimaryPollutant}";
+            ? T("首要污染物：无", "Primary pollutant: None")
+            : T($"首要污染物：{airQuality.PrimaryPollutant}",
+                $"Primary pollutant: {airQuality.PrimaryPollutant}");
         AirQualityAdvice = airQuality.HealthAdvice ?? string.Empty;
         var pollutants = airQuality.Pollutants ?? [];
         var attributionUrls = airQuality.AttributionUrls ?? [];
@@ -524,7 +658,8 @@ public partial class HomeViewModel(
         if (attributionUrls.Count == 0)
         {
             AirQualityAttributions.Add(new AirQualityAttributionItem(
-                $"空气质量数据来源：{airQuality.AttributionName}", null));
+                T($"空气质量数据来源：{airQuality.AttributionName}",
+                    $"Air quality data: {airQuality.AttributionName}"), null));
         }
         else
         {
@@ -533,8 +668,9 @@ public partial class HomeViewModel(
                 var attribution = attributionUrls[index];
                 AirQualityAttributions.Add(new AirQualityAttributionItem(
                     index == 0
-                        ? $"空气质量数据来源：{airQuality.AttributionName}"
-                        : $"数据来源说明 {index + 1}",
+                        ? T($"空气质量数据来源：{airQuality.AttributionName}",
+                            $"Air quality data: {airQuality.AttributionName}")
+                        : T($"数据来源说明 {index + 1}", $"Data source {index + 1}"),
                     Uri.TryCreate(attribution, UriKind.Absolute, out var attributionUri)
                         ? attributionUri
                         : null));
@@ -546,8 +682,10 @@ public partial class HomeViewModel(
     {
         AirQualityMessage = status switch
         {
-            AirQualityStatus.Stale => "空气质量暂时无法更新，当前显示上次保存的数据。",
-            AirQualityStatus.Unavailable => "空气质量暂时无法获取，请稍后重试。",
+            AirQualityStatus.Stale => T("空气质量暂时无法更新，当前显示上次保存的数据。",
+                "Air quality could not be updated. Showing the last saved data."),
+            AirQualityStatus.Unavailable => T("空气质量暂时无法获取，请稍后重试。",
+                "Air quality is unavailable. Please try again later."),
             _ => string.Empty,
         };
         if (status == AirQualityStatus.Unavailable)
@@ -569,7 +707,8 @@ public partial class HomeViewModel(
         WeatherAlertsVisibility = Visibility.Visible;
         foreach (var alert in weatherAlerts.Alerts)
         {
-            WeatherAlerts.Add(new WeatherAlertItem(alert, weatherAlerts.Attributions));
+            WeatherAlerts.Add(new WeatherAlertItem(
+                alert, weatherAlerts.Attributions, languageService.WeatherApiLanguage));
         }
 
         for (var index = 0; index < weatherAlerts.Attributions.Count; index++)
@@ -577,7 +716,10 @@ public partial class HomeViewModel(
             var attribution = weatherAlerts.Attributions[index];
             var isLink = Uri.TryCreate(attribution, UriKind.Absolute, out var attributionUri);
             WeatherAlertAttributions.Add(new WeatherAlertAttributionItem(
-                isLink ? $"查看预警数据来源{(index == 0 ? string.Empty : $" {index + 1}")}" : attribution,
+                isLink
+                    ? T($"查看预警数据来源{(index == 0 ? string.Empty : $" {index + 1}")}",
+                        $"View alert data source{(index == 0 ? string.Empty : $" {index + 1}")}")
+                    : attribution,
                 isLink ? attributionUri : null));
         }
     }
@@ -585,18 +727,28 @@ public partial class HomeViewModel(
     private void ApplyWeatherAlertsStatus(WeatherAlertsStatus status)
     {
         WeatherAlertsMessage = status == WeatherAlertsStatus.Stale
-            ? "预警暂时无法更新，当前显示上次保存的信息。"
+            ? T("预警暂时无法更新，当前显示上次保存的信息。",
+                "Alerts could not be updated. Showing the last saved information.")
             : string.Empty;
     }
 
-    internal static string GetAlertSeverityText(WeatherAlertSeverity severity) => severity switch
+    internal static string GetAlertSeverityText(
+        WeatherAlertSeverity severity,
+        string language = "zh") => (severity, language == "zh") switch
     {
-        WeatherAlertSeverity.Minor => "一般预警",
-        WeatherAlertSeverity.Moderate => "较重预警",
-        WeatherAlertSeverity.Severe => "严重预警",
-        WeatherAlertSeverity.Extreme => "特别严重预警",
-        _ => "天气预警",
+        (WeatherAlertSeverity.Minor, true) => "一般预警",
+        (WeatherAlertSeverity.Moderate, true) => "较重预警",
+        (WeatherAlertSeverity.Severe, true) => "严重预警",
+        (WeatherAlertSeverity.Extreme, true) => "特别严重预警",
+        (WeatherAlertSeverity.Minor, false) => "Minor alert",
+        (WeatherAlertSeverity.Moderate, false) => "Moderate alert",
+        (WeatherAlertSeverity.Severe, false) => "Severe alert",
+        (WeatherAlertSeverity.Extreme, false) => "Extreme alert",
+        _ => language == "zh" ? "天气预警" : "Weather alert",
     };
+
+    private string T(string simplifiedChinese, string english) =>
+        languageService.Localize(simplifiedChinese, english);
 
     private static string FormatPollutant(IReadOnlyList<AirPollutant> pollutants, string code)
     {
@@ -652,7 +804,7 @@ public sealed record HourlyForecastItem(
     public double ChartNodeOffset => ChartPointY - 3;
 }
 
-public sealed record WeatherDetailItem(string Label, string Value);
+public sealed record WeatherDetailItem(string Label, string Value, string IconGlyph);
 
 public sealed record AirQualityAttributionItem(string Text, Uri? Uri)
 {
@@ -663,24 +815,25 @@ public sealed record AirQualityAttributionItem(string Text, Uri? Uri)
 
 public sealed record WeatherAlertItem(
     WeatherAlert Alert,
-    IReadOnlyList<string> Attributions)
+    IReadOnlyList<string> Attributions,
+    string Language = "zh")
 {
     public string Headline => Alert.Headline;
 
     public string TypeText => GetResolvedKind() switch
     {
-        WeatherAlertKind.Heat => "高温",
-        WeatherAlertKind.HeavyRain => "暴雨",
-        WeatherAlertKind.Hail => "冰雹",
-        WeatherAlertKind.Thunderstorm => "雷暴",
-        WeatherAlertKind.Wind => "大风",
-        WeatherAlertKind.TropicalCyclone => "台风",
-        WeatherAlertKind.ColdWave => "寒潮",
-        WeatherAlertKind.Snow => "暴雪",
-        WeatherAlertKind.Fog => "大雾",
-        WeatherAlertKind.Haze => "霾",
-        WeatherAlertKind.Flood => "洪水",
-        WeatherAlertKind.Fire => "火险",
+        WeatherAlertKind.Heat => T("高温", "Heat"),
+        WeatherAlertKind.HeavyRain => T("暴雨", "Heavy rain"),
+        WeatherAlertKind.Hail => T("冰雹", "Hail"),
+        WeatherAlertKind.Thunderstorm => T("雷暴", "Thunderstorm"),
+        WeatherAlertKind.Wind => T("大风", "Strong wind"),
+        WeatherAlertKind.TropicalCyclone => T("台风", "Tropical cyclone"),
+        WeatherAlertKind.ColdWave => T("寒潮", "Cold wave"),
+        WeatherAlertKind.Snow => T("暴雪", "Heavy snow"),
+        WeatherAlertKind.Fog => T("大雾", "Fog"),
+        WeatherAlertKind.Haze => T("霾", "Haze"),
+        WeatherAlertKind.Flood => T("洪水", "Flood"),
+        WeatherAlertKind.Fire => T("火险", "Fire risk"),
         _ => GetFallbackTypeText(),
     };
 
@@ -749,6 +902,11 @@ public sealed record WeatherAlertItem(
 
     private static bool ContainsAny(string value, params string[] candidates) =>
         candidates.Any(candidate => value.Contains(candidate, StringComparison.Ordinal));
+
+    private string T(string simplifiedChinese, string english) =>
+        string.Equals(Language, "zh", StringComparison.OrdinalIgnoreCase)
+            ? simplifiedChinese
+            : english;
 
     private static readonly Color Blue = Color.FromArgb(255, 52, 137, 199);
     private static readonly Color Yellow = Color.FromArgb(255, 214, 157, 0);

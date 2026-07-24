@@ -1,4 +1,5 @@
 using ClearSky.Weather.Core.Models;
+using ClearSky.Weather.Core.Localization;
 using Windows.Foundation.Collections;
 using Windows.Storage;
 
@@ -14,8 +15,7 @@ public sealed class WindowsAppPreferencesService : IAppPreferencesService
             GetEnum(values, "Display.Theme", AppThemePreference.System),
             GetBoolean(values, "Weather.RefreshOnStartup", true),
             GetEnum(values, "Display.DailyForecastView", DailyForecastViewMode.List),
-            BackgroundMode.Wallpaper,
-            GetEnum(values, "Display.WeatherRenderQuality", WeatherRenderQuality.Auto));
+            GetEnum(values, "Display.Language", AppLanguagePreference.System));
     }
 
     public void Save(AppPreferences preferences)
@@ -25,8 +25,7 @@ public sealed class WindowsAppPreferencesService : IAppPreferencesService
         values["Display.Theme"] = (int)preferences.Theme;
         values["Weather.RefreshOnStartup"] = preferences.RefreshOnStartup;
         values["Display.DailyForecastView"] = (int)preferences.DailyForecastView;
-        values["Display.BackgroundMode"] = (int)BackgroundMode.Wallpaper;
-        values["Display.WeatherRenderQuality"] = (int)preferences.WeatherRenderQuality;
+        values["Display.Language"] = (int)preferences.Language;
     }
 
     private static TEnum GetEnum<TEnum>(

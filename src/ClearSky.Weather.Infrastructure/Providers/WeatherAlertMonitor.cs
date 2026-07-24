@@ -10,8 +10,6 @@ public sealed class WeatherAlertMonitor(
     IWeatherAlertsStore alertsStore,
     TimeProvider timeProvider) : IWeatherAlertMonitor
 {
-    private static readonly WeatherLocation FallbackLocation =
-        new("上海", 31.23, 121.47, "Asia/Shanghai");
     private static readonly TimeSpan CacheDuration = TimeSpan.FromMinutes(10);
 
     public async Task<WeatherAlertCheckResult?> CheckDefaultLocationAsync(
@@ -23,13 +21,18 @@ public sealed class WeatherAlertMonitor(
             return null;
         }
 
+        var location = await locationStore.GetDefaultAsync(cancellationToken);
+        if (location is null)
+        {
+            return null;
+        }
+
         var provider = registry.GetRequired(settings.DefaultProviderId);
         if (!provider.Capabilities.HasFlag(WeatherCapabilities.Alerts))
         {
             return null;
         }
 
-        var location = await locationStore.GetDefaultAsync(cancellationToken) ?? FallbackLocation;
         var weatherAlerts = await provider.GetWeatherAlertsAsync(
             new WeatherQuery(
                 location,

@@ -1,24 +1,37 @@
 using ClearSky.Weather.ViewModels;
+using ClearSky.Weather.Core.Localization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Navigation;
 using Windows.System;
 
 namespace ClearSky.Weather.Views;
 
-public sealed partial class CitiesPage : Page
+public sealed partial class CitiesPage : Page, IDisposable
 {
     private int _searchRequestVersion;
+    private readonly IAppLanguageService _languageService;
+    private CancellationTokenSource? _loadCancellation;
+    private bool _focusSearchOnLoad;
 
     public CitiesPage()
     {
         ViewModel = App.Services.GetRequiredService<CitiesViewModel>();
+        _languageService = App.Services.GetRequiredService<IAppLanguageService>();
         ViewModel.CurrentLocationChanged += OnCurrentLocationChanged;
         InitializeComponent();
         Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
     }
 
     public CitiesViewModel ViewModel { get; }
+
+    protected override void OnNavigatedTo(NavigationEventArgs e)
+    {
+        base.OnNavigatedTo(e);
+        _focusSearchOnLoad = Equals(e.Parameter, CitiesNavigationMode.FocusSearch);
+    }
 
     private void OnCurrentLocationChanged(object? sender, EventArgs e)
     {
@@ -27,8 +40,40 @@ public sealed partial class CitiesPage : Page
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
+        _loadCancellation?.Cancel();
+        _loadCancellation?.Dispose();
+        _loadCancellation = new CancellationTokenSource();
+        try
+        {
+            await ViewModel.LoadAsync(_loadCancellation.Token);
+            if (_focusSearchOnLoad)
+            {
+                CitySearchBox.Focus(FocusState.Programmatic);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        CancelPendingLoad();
+    }
+
+    public void Dispose()
+    {
         Loaded -= OnLoaded;
-        await ViewModel.LoadAsync();
+        Unloaded -= OnUnloaded;
+        ViewModel.CurrentLocationChanged -= OnCurrentLocationChanged;
+        CancelPendingLoad();
+    }
+
+    private void CancelPendingLoad()
+    {
+        _loadCancellation?.Cancel();
+        _loadCancellation?.Dispose();
+        _loadCancellation = null;
     }
 
     private async void OnCitySearchTextChanged(
@@ -95,9 +140,9 @@ public sealed partial class CitiesPage : Page
         }
     }
 
-    private void OnSavedLocationClick(object sender, ItemClickEventArgs e)
+    private void OnSavedLocationClick(object sender, RoutedEventArgs e)
     {
-        if (e.ClickedItem is SavedLocationItem item)
+        if (sender is Button { Tag: SavedLocationItem item })
         {
             ViewModel.UseSavedLocationCommand.Execute(item);
         }
@@ -119,12 +164,17 @@ public sealed partial class CitiesPage : Page
                 new Uri("ms-settings:privacy-location"));
             if (!launched)
             {
-                ViewModel.StatusMessage = "无法打开 Windows 位置设置。";
+                ViewModel.StatusMessage = T("无法打开 Windows 位置设置。",
+                    "Windows location settings could not be opened.");
             }
         }
         catch (Exception)
         {
-            ViewModel.StatusMessage = "无法打开 Windows 位置设置。";
+            ViewModel.StatusMessage = T("无法打开 Windows 位置设置。",
+                "Windows location settings could not be opened.");
         }
     }
+
+    private string T(string simplifiedChinese, string english) =>
+        _languageService.Localize(simplifiedChinese, english);
 }

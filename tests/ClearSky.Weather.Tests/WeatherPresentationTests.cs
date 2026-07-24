@@ -34,6 +34,16 @@ public sealed class WeatherPresentationTests
     }
 
     [TestMethod]
+    public void ForecastLabelsSupportEnglish()
+    {
+        var today = new DateOnly(2026, 7, 15);
+
+        Assert.AreEqual("Today", WeatherPresentation.GetDayLabel(today, today, "en"));
+        Assert.AreEqual("Tomorrow", WeatherPresentation.GetDayLabel(today.AddDays(1), today, "en"));
+        Assert.AreEqual("Sat", WeatherPresentation.GetDayLabel(today.AddDays(3), today, "en"));
+    }
+
+    [TestMethod]
     public void HourLabelAlwaysUsesCompactTime()
     {
         var tonight = new DateTimeOffset(2026, 7, 15, 23, 0, 0, TimeSpan.FromHours(8));

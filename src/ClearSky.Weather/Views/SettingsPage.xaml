@@ -4,7 +4,7 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
   HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
-  Background="Transparent">
+  Background="Transparent" SizeChanged="OnRootLayoutSizeChanged">
   <Page.Resources>
     <Style x:Key="SettingsLabelStyle" TargetType="TextBlock"
       BasedOn="{StaticResource OverlayTextStyle}">
@@ -22,37 +22,34 @@
       BasedOn="{StaticResource DefaultComboBoxStyle}">
       <Setter Property="MinHeight" Value="40" />
       <Setter Property="FontSize" Value="14" />
-      <Setter Property="Foreground" Value="{ThemeResource AppControlForegroundBrush}" />
-      <Setter Property="Background" Value="{ThemeResource AppCardSecondaryBackgroundBrush}" />
-      <Setter Property="BorderBrush" Value="{ThemeResource AppControlBorderBrush}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="8" />
     </Style>
     <Style x:Key="SettingsTextBoxStyle" TargetType="TextBox"
       BasedOn="{StaticResource DefaultTextBoxStyle}">
       <Setter Property="MinHeight" Value="40" />
+      <Setter Property="Height" Value="40" />
       <Setter Property="FontSize" Value="14" />
+      <Setter Property="Padding" Value="12,9" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
-      <Setter Property="Foreground" Value="{ThemeResource AppControlForegroundBrush}" />
-      <Setter Property="Background" Value="{ThemeResource AppCardSecondaryBackgroundBrush}" />
-      <Setter Property="BorderBrush" Value="{ThemeResource AppControlBorderBrush}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="8" />
     </Style>
     <Style x:Key="SettingsPasswordBoxStyle" TargetType="PasswordBox"
       BasedOn="{StaticResource DefaultPasswordBoxStyle}">
       <Setter Property="MinHeight" Value="40" />
+      <Setter Property="Height" Value="40" />
       <Setter Property="FontSize" Value="14" />
+      <Setter Property="Padding" Value="12,9" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
-      <Setter Property="Foreground" Value="{ThemeResource AppControlForegroundBrush}" />
-      <Setter Property="Background" Value="{ThemeResource AppCardSecondaryBackgroundBrush}" />
-      <Setter Property="BorderBrush" Value="{ThemeResource AppControlBorderBrush}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="8" />
     </Style>
     <Style x:Key="SettingsToggleStyle" TargetType="ToggleSwitch"
       BasedOn="{StaticResource DefaultToggleSwitchStyle}">
-      <Setter Property="Foreground" Value="{ThemeResource AppOverlayForegroundBrush}" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="OnContent" Value="{x:Null}" />
+      <Setter Property="OffContent" Value="{x:Null}" />
       <Setter Property="HorizontalAlignment" Value="Right" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
@@ -61,12 +58,12 @@
   <ScrollViewer HorizontalContentAlignment="Stretch"
     HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
     <Grid x:Name="RootLayout" MaxWidth="1120" Padding="20,24,20,48"
-      HorizontalAlignment="Stretch" SizeChanged="OnRootLayoutSizeChanged">
+      HorizontalAlignment="Stretch">
       <StackPanel Spacing="0">
         <StackPanel Margin="0,0,0,30" Spacing="5">
-          <TextBlock Text="设置" Style="{StaticResource OverlayTextStyle}"
+          <TextBlock x:Uid="SettingsPageTitle" Text="设置" Style="{StaticResource OverlayTextStyle}"
             FontSize="28" FontWeight="SemiBold" />
-          <TextBlock Text="调整天气的显示方式、更新行为与数据服务。"
+          <TextBlock x:Uid="SettingsPageDescription" Text="调整天气的显示方式、更新行为与数据服务。"
             Style="{StaticResource SettingsDescriptionStyle}" />
           <TextBlock Text="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
             Style="{StaticResource SettingsDescriptionStyle}"
@@ -75,8 +72,8 @@
 
         <StackPanel>
           <StackPanel Margin="0,0,0,12" Spacing="3">
-            <TextBlock Text="显示" Style="{StaticResource OverlaySectionTitleStyle}" />
-            <TextBlock Text="统一实况、逐小时和七日预报的呈现方式。"
+            <TextBlock x:Uid="DisplaySectionTitle" Text="显示" Style="{StaticResource OverlaySectionTitleStyle}" />
+            <TextBlock x:Uid="DisplaySectionDescription" Text="统一实况、逐小时和七日预报的呈现方式。"
               Style="{StaticResource SettingsDescriptionStyle}" />
           </StackPanel>
 
@@ -90,18 +87,20 @@
               <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Center" Spacing="3">
-              <TextBlock Text="温度单位" Style="{StaticResource SettingsLabelStyle}" />
-              <TextBlock Text="应用于当前天气和所有预报温度。"
+              <TextBlock x:Uid="LanguageLabel" Text="应用语言"
+                Style="{StaticResource SettingsLabelStyle}" />
+              <TextBlock x:Uid="LanguageDescription"
+                Text="跟随 Windows，或固定使用简体中文、英文。"
                 Style="{StaticResource SettingsDescriptionStyle}" />
             </StackPanel>
-            <RadioButtons x:Name="TemperatureUnitSelector" Grid.Row="1"
+            <ComboBox x:Name="LanguageSelector" Grid.Row="1"
               Margin="0,12,0,6" HorizontalAlignment="Stretch"
-              MaxColumns="2"
-              Foreground="{ThemeResource AppOverlayForegroundBrush}"
-              SelectedIndex="{x:Bind ViewModel.SelectedTemperatureUnitIndex, Mode=TwoWay}">
-              <RadioButton Content="摄氏度 °C" />
-              <RadioButton Content="华氏度 °F" />
-            </RadioButtons>
+              Style="{StaticResource SettingsComboBoxStyle}"
+              SelectedIndex="{x:Bind ViewModel.SelectedLanguageIndex, Mode=TwoWay}">
+              <ComboBoxItem x:Uid="LanguageSystemOption" Content="跟随系统" />
+              <ComboBoxItem x:Uid="LanguageChineseOption" Content="简体中文" />
+              <ComboBoxItem x:Uid="LanguageEnglishOption" Content="English" />
+            </ComboBox>
           </Grid>
 
           <Grid MinHeight="76" ColumnSpacing="24">
@@ -114,46 +113,20 @@
               <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Center" Spacing="3">
-              <TextBlock Text="应用主题" Style="{StaticResource SettingsLabelStyle}" />
-              <TextBlock Text="跟随 Windows，或固定使用浅色、深色控件。"
+              <TextBlock x:Uid="TemperatureUnitLabel" Text="温度单位" Style="{StaticResource SettingsLabelStyle}" />
+              <TextBlock x:Uid="TemperatureUnitDescription" Text="应用于当前天气和所有预报温度。"
                 Style="{StaticResource SettingsDescriptionStyle}" />
             </StackPanel>
-            <RadioButtons x:Name="ThemeSelector" Grid.Row="1"
-              Margin="0,12,0,6" HorizontalAlignment="Stretch"
-              MaxColumns="3"
-              Foreground="{ThemeResource AppOverlayForegroundBrush}"
-              SelectedIndex="{x:Bind ViewModel.SelectedThemeIndex, Mode=TwoWay}">
-              <RadioButton Content="跟随系统" />
-              <RadioButton Content="浅色" />
-              <RadioButton Content="深色" />
-            </RadioButtons>
-          </Grid>
-
-          <Grid MinHeight="76" ColumnSpacing="24" Visibility="Collapsed">
-            <Grid.RowDefinitions>
-              <RowDefinition Height="Auto" />
-              <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <StackPanel VerticalAlignment="Center" Spacing="3">
-              <TextBlock Text="背景模式" Style="{StaticResource SettingsLabelStyle}" />
-              <TextBlock Text="使用静态壁纸，或根据当前天气实时生成动画背景。"
-                Style="{StaticResource SettingsDescriptionStyle}" />
-            </StackPanel>
-            <ComboBox x:Name="BackgroundModeSelector" Grid.Row="1"
+            <ComboBox x:Name="TemperatureUnitSelector" Grid.Row="1"
               Margin="0,12,0,6" HorizontalAlignment="Stretch"
               Style="{StaticResource SettingsComboBoxStyle}"
-              SelectionChanged="OnBackgroundPreferenceChanged"
-              SelectedIndex="{x:Bind ViewModel.SelectedBackgroundModeIndex, Mode=TwoWay}">
-              <ComboBoxItem Content="壁纸" />
-              <ComboBoxItem Content="天气动画" />
+              SelectedIndex="{x:Bind ViewModel.SelectedTemperatureUnitIndex, Mode=TwoWay}">
+              <ComboBoxItem x:Uid="CelsiusOption" Content="°C" />
+              <ComboBoxItem x:Uid="FahrenheitOption" Content="°F" />
             </ComboBox>
           </Grid>
 
-          <Grid MinHeight="76" ColumnSpacing="24" Visibility="Collapsed">
+          <Grid MinHeight="76" ColumnSpacing="24">
             <Grid.RowDefinitions>
               <RowDefinition Height="Auto" />
               <RowDefinition Height="Auto" />
@@ -163,18 +136,17 @@
               <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Center" Spacing="3">
-              <TextBlock Text="动画质量" Style="{StaticResource SettingsLabelStyle}" />
-              <TextBlock Text="低档使用 30 FPS 和更少粒子；自动与高档使用 60 FPS。"
+              <TextBlock x:Uid="ThemeLabel" Text="应用主题" Style="{StaticResource SettingsLabelStyle}" />
+              <TextBlock x:Uid="ThemeDescription" Text="跟随 Windows，或固定使用浅色、深色控件。"
                 Style="{StaticResource SettingsDescriptionStyle}" />
             </StackPanel>
-            <ComboBox x:Name="RenderQualitySelector" Grid.Row="1"
+            <ComboBox x:Name="ThemeSelector" Grid.Row="1"
               Margin="0,12,0,6" HorizontalAlignment="Stretch"
               Style="{StaticResource SettingsComboBoxStyle}"
-              SelectionChanged="OnBackgroundPreferenceChanged"
-              SelectedIndex="{x:Bind ViewModel.SelectedWeatherRenderQualityIndex, Mode=TwoWay}">
-              <ComboBoxItem Content="自动" />
-              <ComboBoxItem Content="低" />
-              <ComboBoxItem Content="高" />
+              SelectedIndex="{x:Bind ViewModel.SelectedThemeIndex, Mode=TwoWay}">
+              <ComboBoxItem x:Uid="ThemeSystemOption" Content="跟随系统" />
+              <ComboBoxItem x:Uid="ThemeLightOption" Content="浅色" />
+              <ComboBoxItem x:Uid="ThemeDarkOption" Content="深色" />
             </ComboBox>
           </Grid>
 
@@ -188,7 +160,7 @@
               <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Center" Spacing="3">
-              <TextBlock Text="背景图片" Style="{StaticResource SettingsLabelStyle}" />
+              <TextBlock x:Uid="BackgroundImageLabel" Text="背景图片" Style="{StaticResource SettingsLabelStyle}" />
               <TextBlock x:Name="BackgroundStatusText"
                 Text="正在检查背景设置…"
                 Style="{StaticResource SettingsDescriptionStyle}" />
@@ -197,218 +169,38 @@
               Margin="0,12,0,6" Orientation="Horizontal" Spacing="8"
               HorizontalAlignment="Left">
               <Border Width="64" Height="40" CornerRadius="6"
-                Background="{ThemeResource AppCardSecondaryBackgroundBrush}"
-                BorderBrush="{ThemeResource AppControlBorderBrush}"
+                Background="{ThemeResource ControlFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
                 BorderThickness="1">
                 <Image x:Name="BackgroundPreviewImage"
                   Stretch="UniformToFill"
                   AutomationProperties.AccessibilityView="Raw" />
               </Border>
-              <Button Padding="14,7" Click="OnChooseBackgroundClick"
-                Background="{ThemeResource AppCardSecondaryBackgroundBrush}"
-                Foreground="{ThemeResource AppControlForegroundBrush}"
-                BorderThickness="0"
+              <Button x:Uid="ChooseBackgroundButton" Padding="14,7" Click="OnChooseBackgroundClick"
+                BorderThickness="1"
                 CornerRadius="{ThemeResource ControlCornerRadius}"
                 AutomationProperties.Name="选择并裁切背景图片">
                 <StackPanel Orientation="Horizontal" Spacing="7">
                   <FontIcon Glyph="&#xE91B;" FontSize="13" />
-                  <TextBlock Text="选择并裁切" FontSize="13" />
+                  <TextBlock x:Uid="ChooseBackgroundLabel" Text="选择并裁切" FontSize="13" />
                 </StackPanel>
               </Button>
-              <Button x:Name="ResetBackgroundButton" Padding="12,7"
+              <Button x:Name="ResetBackgroundButton" x:Uid="ResetBackgroundButton" Padding="12,7"
                 Click="OnResetBackgroundClick" Visibility="Collapsed"
                 Background="Transparent" BorderThickness="0"
-                Foreground="{ThemeResource AppOverlayForegroundBrush}"
                 AutomationProperties.Name="恢复默认背景图片">
-                <TextBlock Text="恢复默认" FontSize="13" />
+                <TextBlock x:Uid="ResetBackgroundLabel" Text="恢复默认" FontSize="13" />
               </Button>
             </StackPanel>
           </Grid>
         </StackPanel>
 
-        <Border Height="52" Visibility="Collapsed" />
-
-        <StackPanel Visibility="Collapsed">
-          <Grid Margin="0,0,0,14" ColumnSpacing="24">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <StackPanel Spacing="3">
-              <TextBlock Text="天气动画预览"
-                Style="{StaticResource OverlaySectionTitleStyle}" />
-              <TextBlock Text="覆盖真实天气参数，用于检查动画组合和运行状态。"
-                Style="{StaticResource SettingsDescriptionStyle}" />
-            </StackPanel>
-            <ToggleSwitch x:Name="PreviewModeToggle" Grid.Column="1"
-              Style="{StaticResource SettingsToggleStyle}"
-              Toggled="OnPreviewModeToggled"
-              AutomationProperties.Name="启用天气动画预览" />
-          </Grid>
-
-          <Border Padding="18" CornerRadius="{ThemeResource AppCardCornerRadius}"
-            Background="{ThemeResource AppCardSecondaryBackgroundBrush}"
-            BorderBrush="{ThemeResource AppOverlayForegroundMutedBrush}"
-            BorderThickness="1">
-            <StackPanel Spacing="18">
-              <Grid ColumnSpacing="16">
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="*" />
-                  <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Spacing="3">
-                  <TextBlock Text="运行诊断" Style="{StaticResource SettingsLabelStyle}" />
-                  <TextBlock x:Name="PreviewDiagnosticsText"
-                    Text="正在读取动画状态…"
-                    Style="{StaticResource SettingsDescriptionStyle}" />
-                </StackPanel>
-                <Button Grid.Column="1" Padding="12,7"
-                  Click="OnRestoreLiveWeatherClick"
-                  Background="Transparent" BorderThickness="0"
-                  Foreground="{ThemeResource AppOverlayForegroundBrush}"
-                  AutomationProperties.Name="恢复真实天气动画参数">
-                  <TextBlock Text="恢复真实天气" FontSize="13" />
-                </Button>
-              </Grid>
-
-              <ContentControl x:Name="PreviewControls" IsEnabled="False"
-                IsTabStop="False" HorizontalContentAlignment="Stretch">
-                <StackPanel Spacing="16">
-                <Grid ColumnSpacing="20">
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                  </Grid.ColumnDefinitions>
-                  <StackPanel Spacing="7">
-                    <TextBlock Text="天气" Style="{StaticResource SettingsDescriptionStyle}"
-                      FontWeight="SemiBold" Opacity="0.86" />
-                    <ComboBox x:Name="PreviewConditionSelector"
-                      Style="{StaticResource SettingsComboBoxStyle}"
-                      HorizontalAlignment="Stretch"
-                      SelectionChanged="OnPreviewConditionChanged">
-                      <ComboBoxItem Content="晴" />
-                      <ComboBoxItem Content="少云" />
-                      <ComboBoxItem Content="多云" />
-                      <ComboBoxItem Content="阴" />
-                      <ComboBoxItem Content="雨" />
-                      <ComboBoxItem Content="雪" />
-                      <ComboBoxItem Content="雾" />
-                    </ComboBox>
-                  </StackPanel>
-                  <StackPanel Grid.Column="1" Spacing="7">
-                    <Grid>
-                      <TextBlock Text="时间" Style="{StaticResource SettingsDescriptionStyle}"
-                        FontWeight="SemiBold" Opacity="0.86" />
-                      <TextBlock x:Name="PreviewTimeValueText" Text="12:00"
-                        HorizontalAlignment="Right"
-                        Style="{StaticResource SettingsDescriptionStyle}" />
-                    </Grid>
-                    <Slider x:Name="PreviewTimeSlider" Minimum="0" Maximum="23"
-                      StepFrequency="1" ValueChanged="OnPreviewSliderValueChanged"
-                      AutomationProperties.Name="预览时间" />
-                  </StackPanel>
-                </Grid>
-
-                <Grid ColumnSpacing="20">
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                  </Grid.ColumnDefinitions>
-                  <StackPanel Spacing="7">
-                    <Grid>
-                      <TextBlock Text="云量" Style="{StaticResource SettingsDescriptionStyle}"
-                        FontWeight="SemiBold" Opacity="0.86" />
-                      <TextBlock x:Name="PreviewCloudValueText" Text="50%"
-                        HorizontalAlignment="Right"
-                        Style="{StaticResource SettingsDescriptionStyle}" />
-                    </Grid>
-                    <Slider x:Name="PreviewCloudSlider" Minimum="0" Maximum="100"
-                      StepFrequency="5" ValueChanged="OnPreviewSliderValueChanged"
-                      AutomationProperties.Name="预览云量" />
-                  </StackPanel>
-                  <StackPanel Grid.Column="1" Spacing="7">
-                    <Grid>
-                      <TextBlock Text="风速" Style="{StaticResource SettingsDescriptionStyle}"
-                        FontWeight="SemiBold" Opacity="0.86" />
-                      <TextBlock x:Name="PreviewWindValueText" Text="8 km/h"
-                        HorizontalAlignment="Right"
-                        Style="{StaticResource SettingsDescriptionStyle}" />
-                    </Grid>
-                    <Slider x:Name="PreviewWindSlider" Minimum="0" Maximum="60"
-                      StepFrequency="1" ValueChanged="OnPreviewSliderValueChanged"
-                      AutomationProperties.Name="预览风速" />
-                  </StackPanel>
-                </Grid>
-
-                <StackPanel Spacing="7">
-                  <Grid>
-                    <TextBlock Text="能见度" Style="{StaticResource SettingsDescriptionStyle}"
-                      FontWeight="SemiBold" Opacity="0.86" />
-                    <TextBlock x:Name="PreviewVisibilityValueText" Text="15 km"
-                      HorizontalAlignment="Right"
-                      Style="{StaticResource SettingsDescriptionStyle}" />
-                  </Grid>
-                  <Slider x:Name="PreviewVisibilitySlider" Minimum="1" Maximum="30"
-                    StepFrequency="1" ValueChanged="OnPreviewSliderValueChanged"
-                    AutomationProperties.Name="预览能见度" />
-                </StackPanel>
-                </StackPanel>
-              </ContentControl>
-            </StackPanel>
-          </Border>
-        </StackPanel>
-
         <Border Height="52" />
 
         <StackPanel>
           <StackPanel Margin="0,0,0,12" Spacing="3">
-            <TextBlock Text="更新与通知" Style="{StaticResource OverlaySectionTitleStyle}" />
-            <TextBlock Text="控制天气何时更新，以及重要信息如何提醒。"
-              Style="{StaticResource SettingsDescriptionStyle}" />
-          </StackPanel>
-
-          <Grid MinHeight="76" ColumnSpacing="24">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <StackPanel VerticalAlignment="Center" Spacing="3">
-              <TextBlock Text="启动时更新天气" Style="{StaticResource SettingsLabelStyle}" />
-              <TextBlock Text="打开应用后获取最新数据；关闭时优先显示本地缓存。"
-                Style="{StaticResource SettingsDescriptionStyle}" />
-            </StackPanel>
-            <ToggleSwitch Grid.Column="1" Style="{StaticResource SettingsToggleStyle}"
-              IsOn="{x:Bind ViewModel.RefreshOnStartup, Mode=TwoWay}"
-              AutomationProperties.Name="启动时更新天气" />
-          </Grid>
-
-          <Grid MinHeight="82" ColumnSpacing="24">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <StackPanel VerticalAlignment="Center" Spacing="3">
-              <TextBlock Text="天气预警通知" Style="{StaticResource SettingsLabelStyle}" />
-              <TextBlock Text="发现新的或更新的天气预警时通知，应用关闭后也会定期检查。"
-                Style="{StaticResource SettingsDescriptionStyle}" />
-              <TextBlock Text="{x:Bind ViewModel.NotificationAvailabilityMessage, Mode=OneWay}"
-                FontSize="11" TextWrapping="Wrap"
-                Foreground="{ThemeResource SystemFillColorCautionBrush}"
-                Visibility="{x:Bind ViewModel.NotificationAvailabilityVisibility, Mode=OneTime}" />
-            </StackPanel>
-            <ToggleSwitch Grid.Column="1" Style="{StaticResource SettingsToggleStyle}"
-              IsOn="{x:Bind ViewModel.WeatherAlertNotificationsEnabled, Mode=TwoWay}"
-              IsEnabled="{x:Bind ViewModel.AreNotificationsAvailable, Mode=OneTime}"
-              AutomationProperties.Name="天气预警通知" />
-          </Grid>
-        </StackPanel>
-
-        <Border Height="52" />
-
-        <StackPanel>
-          <StackPanel Margin="0,0,0,12" Spacing="3">
-            <TextBlock Text="天气服务" Style="{StaticResource OverlaySectionTitleStyle}" />
-            <TextBlock Text="选择天气数据来源，并管理需要的连接凭据。"
+            <TextBlock x:Uid="UpdatesSectionTitle" Text="更新与通知" Style="{StaticResource OverlaySectionTitleStyle}" />
+            <TextBlock x:Uid="UpdatesSectionDescription" Text="控制天气何时更新，以及重要信息如何提醒。"
               Style="{StaticResource SettingsDescriptionStyle}" />
           </StackPanel>
 
@@ -422,33 +214,90 @@
               <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Center" Spacing="3">
-              <TextBlock Text="数据来源" Style="{StaticResource SettingsLabelStyle}" />
-              <TextBlock Text="示例天气无需配置；和风天气使用你的服务凭据。"
+              <TextBlock x:Uid="RefreshOnStartupLabel" Text="启动时更新天气" Style="{StaticResource SettingsLabelStyle}" />
+              <TextBlock x:Uid="RefreshOnStartupDescription" Text="打开应用后获取最新数据；关闭时优先显示本地缓存。"
                 Style="{StaticResource SettingsDescriptionStyle}" />
+            </StackPanel>
+            <Grid x:Name="RefreshOnStartupToggleLane" Grid.Column="1">
+              <ToggleSwitch x:Uid="RefreshOnStartupToggle" Style="{StaticResource SettingsToggleStyle}"
+                HorizontalAlignment="Right"
+                IsOn="{x:Bind ViewModel.RefreshOnStartup, Mode=TwoWay}"
+                AutomationProperties.Name="启动时更新天气" />
+            </Grid>
+          </Grid>
+
+          <Grid MinHeight="82" ColumnSpacing="24">
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel VerticalAlignment="Center" Spacing="3">
+              <TextBlock x:Uid="WeatherAlertsLabel" Text="天气预警通知" Style="{StaticResource SettingsLabelStyle}" />
+              <TextBlock x:Uid="WeatherAlertsDescription" Text="发现新的或更新的天气预警时通知，应用关闭后也会定期检查。"
+                Style="{StaticResource SettingsDescriptionStyle}" />
+              <TextBlock Text="{x:Bind ViewModel.NotificationAvailabilityMessage, Mode=OneWay}"
+                FontSize="11" TextWrapping="Wrap"
+                Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                Visibility="{x:Bind ViewModel.NotificationAvailabilityVisibility, Mode=OneTime}" />
+            </StackPanel>
+            <Grid x:Name="WeatherAlertsToggleLane" Grid.Column="1">
+              <ToggleSwitch x:Uid="WeatherAlertsToggle" Style="{StaticResource SettingsToggleStyle}"
+                HorizontalAlignment="Right"
+                IsOn="{x:Bind ViewModel.WeatherAlertNotificationsEnabled, Mode=TwoWay}"
+                IsEnabled="{x:Bind ViewModel.AreNotificationsAvailable, Mode=OneTime}"
+                AutomationProperties.Name="天气预警通知" />
+            </Grid>
+          </Grid>
+        </StackPanel>
+
+        <Border Height="52" />
+
+        <StackPanel>
+          <StackPanel Margin="0,0,0,12" Spacing="3">
+            <TextBlock x:Uid="WeatherServiceSectionTitle" Text="天气服务" Style="{StaticResource OverlaySectionTitleStyle}" />
+            <TextBlock x:Uid="WeatherServiceSectionDescription" Text="选择天气数据来源，并管理需要的连接凭据。"
+              Style="{StaticResource SettingsDescriptionStyle}" />
+          </StackPanel>
+
+          <Grid MinHeight="76" ColumnSpacing="24">
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel VerticalAlignment="Center" Spacing="3">
+              <TextBlock x:Uid="WeatherProviderLabel" Text="数据来源" Style="{StaticResource SettingsLabelStyle}" />
             </StackPanel>
             <ComboBox x:Name="ProviderSelector" Grid.Row="1"
               Margin="0,12,0,6" HorizontalAlignment="Stretch"
               Style="{StaticResource SettingsComboBoxStyle}"
               SelectedIndex="{x:Bind ViewModel.SelectedProviderIndex, Mode=TwoWay}">
-              <ComboBoxItem Content="示例天气" />
-              <ComboBoxItem Content="和风天气" />
+              <ComboBoxItem Content="Open-Meteo" />
+              <ComboBoxItem x:Uid="QWeatherOption" Content="和风天气" />
             </ComboBox>
           </Grid>
 
           <Border x:Name="ProviderSettingsPanel" Margin="0,18,0,4" Padding="18,2,0,2"
             HorizontalAlignment="Stretch"
-            BorderBrush="{ThemeResource AppControlBorderBrush}"
+            BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
             BorderThickness="2,0,0,0"
             Visibility="{x:Bind ViewModel.QWeatherSettingsVisibility, Mode=OneWay}">
             <StackPanel Spacing="16">
               <StackPanel Spacing="3">
-                <TextBlock Text="和风天气连接" Style="{StaticResource SettingsLabelStyle}" />
-                <TextBlock Text="访问密钥仅保存在当前 Windows 用户的密码保管库中。"
+                <TextBlock x:Uid="QWeatherConnectionLabel" Text="和风天气连接" Style="{StaticResource SettingsLabelStyle}" />
+                <TextBlock x:Uid="QWeatherConnectionDescription" Text="访问密钥仅保存在当前 Windows 用户的密码保管库中。"
                   Style="{StaticResource SettingsDescriptionStyle}" />
               </StackPanel>
 
               <StackPanel Spacing="7">
-                <TextBlock Text="服务地址" Style="{StaticResource SettingsDescriptionStyle}"
+                <TextBlock x:Uid="QWeatherAddressLabel" Text="服务地址" Style="{StaticResource SettingsDescriptionStyle}"
                   FontWeight="SemiBold" Opacity="0.82" />
                 <TextBox Style="{StaticResource SettingsTextBoxStyle}"
                   Text="{x:Bind ViewModel.BaseAddress, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
@@ -457,9 +306,9 @@
               </StackPanel>
 
               <StackPanel Spacing="7">
-                <TextBlock Text="访问密钥" Style="{StaticResource SettingsDescriptionStyle}"
+                <TextBlock x:Uid="QWeatherApiKeyLabel" Text="访问密钥" Style="{StaticResource SettingsDescriptionStyle}"
                   FontWeight="SemiBold" Opacity="0.82" />
-                <PasswordBox Style="{StaticResource SettingsPasswordBoxStyle}"
+                <PasswordBox x:Uid="QWeatherApiKeyBox" Style="{StaticResource SettingsPasswordBoxStyle}"
                   Password="{x:Bind ViewModel.ApiKey, Mode=TwoWay}"
                   PasswordRevealMode="Peek" PlaceholderText="输入访问密钥"
                   AutomationProperties.Name="和风天气访问密钥" />
@@ -471,6 +320,34 @@
             Style="{StaticResource SettingsDescriptionStyle}"
             Visibility="{x:Bind ViewModel.ServiceStatusMessageVisibility, Mode=OneWay}" />
         </StackPanel>
+
+        <Border Height="52" />
+
+        <Border Height="1" Background="{ThemeResource AppControlBorderBrush}" />
+
+        <Button x:Uid="AboutSettingsButton" Click="OnAboutClick"
+          HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+          Padding="0,16" Background="Transparent"
+          BorderThickness="0" CornerRadius="6"
+          AutomationProperties.Name="关于晴空天气">
+          <Grid ColumnSpacing="14">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <FontIcon Glyph="&#xE946;" FontSize="20" VerticalAlignment="Center" />
+            <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+              <TextBlock x:Uid="AboutSettingsLabel" Text="关于晴空天气"
+                Style="{StaticResource SettingsLabelStyle}" />
+              <TextBlock x:Uid="AboutSettingsDescription"
+                Text="查看版本、数据服务、隐私声明与第三方许可。"
+                Style="{StaticResource SettingsDescriptionStyle}" />
+            </StackPanel>
+            <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="14"
+              Opacity="0.62" VerticalAlignment="Center" />
+          </Grid>
+        </Button>
       </StackPanel>
     </Grid>
   </ScrollViewer>

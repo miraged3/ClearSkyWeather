@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="AppDisplayName" xml:space="preserve"><value>ClearSky Weather</value></data>
+  <data name="PublisherDisplayName" xml:space="preserve"><value>米来吉</value></data>
+  <data name="AppDescription" xml:space="preserve"><value>A modern Windows weather app</value></data>
+  <data name="AppTitle.Text" xml:space="preserve"><value>ClearSky Weather</value></data>
+  <data name="WeatherNavigationItem.Content" xml:space="preserve"><value>Weather</value></data>
+  <data name="CitiesNavigationItem.Content" xml:space="preserve"><value>Cities</value></data>
+  <data name="HourlyForecastTitle.Text" xml:space="preserve"><value>Hourly forecast</value></data>
+  <data name="DailyForecastTitle.Text" xml:space="preserve"><value>7-day forecast</value></data>
+  <data name="DailyListLabel.Text" xml:space="preserve"><value>List</value></data>
+  <data name="DailyChartLabel.Text" xml:space="preserve"><value>Chart</value></data>
+  <data name="AirQualityTitle.Text" xml:space="preserve"><value>Air quality</value></data>
+  <data name="LocationSetupTitle.Text" xml:space="preserve"><value>Choose your weather location</value></data>
+  <data name="LocationSetupDescription.Text" xml:space="preserve"><value>Get local weather, hourly forecasts, and air quality.</value></data>
+  <data name="SearchCitySetupLabel.Text" xml:space="preserve"><value>Search cities</value></data>
+  <data name="SearchCitySetupButton.AutomationProperties.Name" xml:space="preserve"><value>Search cities</value></data>
+  <data name="LocationSetupPrivacyNote.Text" xml:space="preserve"><value>Location permission is requested only after you choose to use it.</value></data>
+  <data name="LocationSetupSettingsLink.Content" xml:space="preserve"><value>Open location settings</value></data>
+  <data name="CitiesPageTitle.Text" xml:space="preserve"><value>Cities</value></data>
+  <data name="CitiesPageDescription.Text" xml:space="preserve"><value>Search, save, and switch the city whose weather you want to view.</value></data>
+  <data name="CitySearchBox.PlaceholderText" xml:space="preserve"><value>Search cities</value></data>
+  <data name="UseCurrentLocationTitle.Text" xml:space="preserve"><value>Use current location</value></data>
+  <data name="UsingCurrentLocationLabel.Text" xml:space="preserve"><value>Currently in use</value></data>
+  <data name="LocationSettingsLink.Content" xml:space="preserve"><value>Location settings</value></data>
+  <data name="SavedCitiesTitle.Text" xml:space="preserve"><value>Saved cities</value></data>
+  <data name="SavedCitiesHint.Text" xml:space="preserve"><value>Click a city to switch</value></data>
+  <data name="BackToWeatherLabel.Text" xml:space="preserve"><value>Back to weather</value></data>
+  <data name="AlertSenderLabel.Text" xml:space="preserve"><value>Issued by</value></data>
+  <data name="AlertIssuedAtLabel.Text" xml:space="preserve"><value>Issued at</value></data>
+  <data name="AlertValidityLabel.Text" xml:space="preserve"><value>Valid period</value></data>
+  <data name="AlertDescriptionTitle.Text" xml:space="preserve"><value>Alert details</value></data>
+  <data name="AlertCriteriaTitle.Text" xml:space="preserve"><value>Alert criteria</value></data>
+  <data name="AlertInstructionTitle.Text" xml:space="preserve"><value>Safety guidance</value></data>
+  <data name="SettingsPageTitle.Text" xml:space="preserve"><value>Settings</value></data>
+  <data name="SettingsPageDescription.Text" xml:space="preserve"><value>Adjust weather display, update behavior, and data services.</value></data>
+  <data name="DisplaySectionTitle.Text" xml:space="preserve"><value>Display</value></data>
+  <data name="DisplaySectionDescription.Text" xml:space="preserve"><value>Use consistent presentation for current, hourly, and daily weather.</value></data>
+  <data name="LanguageLabel.Text" xml:space="preserve"><value>App language</value></data>
+  <data name="LanguageDescription.Text" xml:space="preserve"><value>Follow Windows or always use Simplified Chinese or English.</value></data>
+  <data name="LanguageSystemOption.Content" xml:space="preserve"><value>System</value></data>
+  <data name="LanguageChineseOption.Content" xml:space="preserve"><value>简体中文</value></data>
+  <data name="LanguageEnglishOption.Content" xml:space="preserve"><value>English</value></data>
+  <data name="TemperatureUnitLabel.Text" xml:space="preserve"><value>Temperature unit</value></data>
+  <data name="TemperatureUnitDescription.Text" xml:space="preserve"><value>Applies to current weather and all forecast temperatures.</value></data>
+  <data name="CelsiusOption.Content" xml:space="preserve"><value>°C</value></data>
+  <data name="FahrenheitOption.Content" xml:space="preserve"><value>°F</value></data>
+  <data name="ThemeLabel.Text" xml:space="preserve"><value>App theme</value></data>
+  <data name="ThemeDescription.Text" xml:space="preserve"><value>Follow Windows or always use light or dark controls.</value></data>
+  <data name="ThemeSystemOption.Content" xml:space="preserve"><value>System</value></data>
+  <data name="ThemeLightOption.Content" xml:space="preserve"><value>Light</value></data>
+  <data name="ThemeDarkOption.Content" xml:space="preserve"><value>Dark</value></data>
+  <data name="BackgroundImageLabel.Text" xml:space="preserve"><value>Background image</value></data>
+  <data name="ChooseBackgroundLabel.Text" xml:space="preserve"><value>Choose and crop</value></data>
+  <data name="ResetBackgroundLabel.Text" xml:space="preserve"><value>Reset</value></data>
+  <data name="UpdatesSectionTitle.Text" xml:space="preserve"><value>Updates and notifications</value></data>
+  <data name="UpdatesSectionDescription.Text" xml:space="preserve"><value>Control when weather updates and how important information is delivered.</value></data>
+  <data name="RefreshOnStartupLabel.Text" xml:space="preserve"><value>Update weather on startup</value></data>
+  <data name="RefreshOnStartupDescription.Text" xml:space="preserve"><value>Fetch the latest data after launch; otherwise prefer the local cache.</value></data>
+  <data name="WeatherAlertsLabel.Text" xml:space="preserve"><value>Weather alert notifications</value></data>
+  <data name="WeatherAlertsDescription.Text" xml:space="preserve"><value>Notify you about new or updated alerts and check periodically when the app is closed.</value></data>
+  <data name="WeatherServiceSectionTitle.Text" xml:space="preserve"><value>Weather service</value></data>
+  <data name="WeatherServiceSectionDescription.Text" xml:space="preserve"><value>Choose a weather data source and manage its connection credentials.</value></data>
+  <data name="WeatherProviderLabel.Text" xml:space="preserve"><value>Data source</value></data>
+  <data name="QWeatherOption.Content" xml:space="preserve"><value>QWeather</value></data>
+  <data name="QWeatherConnectionLabel.Text" xml:space="preserve"><value>QWeather connection</value></data>
+  <data name="QWeatherConnectionDescription.Text" xml:space="preserve"><value>The API key is stored only in the current Windows user's password vault.</value></data>
+  <data name="QWeatherAddressLabel.Text" xml:space="preserve"><value>Service address</value></data>
+  <data name="QWeatherApiKeyLabel.Text" xml:space="preserve"><value>API key</value></data>
+  <data name="QWeatherApiKeyBox.PlaceholderText" xml:space="preserve"><value>Enter API key</value></data>
+  <data name="BackgroundCropDialog.Title" xml:space="preserve"><value>Crop background image</value></data>
+  <data name="BackgroundCropDialog.PrimaryButtonText" xml:space="preserve"><value>Apply background</value></data>
+  <data name="BackgroundCropDialog.CloseButtonText" xml:space="preserve"><value>Cancel</value></data>
+  <data name="BackgroundCropDescription.Text" xml:space="preserve"><value>Drag to reposition the image and use the slider to zoom. The crop area is 16:9.</value></data>
+  <data name="AboutSettingsButton.AutomationProperties.Name" xml:space="preserve"><value>About ClearSky Weather</value></data>
+  <data name="AboutSettingsLabel.Text" xml:space="preserve"><value>About ClearSky Weather</value></data>
+  <data name="AboutSettingsDescription.Text" xml:space="preserve"><value>View the version, data services, privacy policy, and third-party notices.</value></data>
+  <data name="AboutBackButton.AutomationProperties.Name" xml:space="preserve"><value>Back to settings</value></data>
+  <data name="AboutAppName.Text" xml:space="preserve"><value>ClearSky Weather</value></data>
+  <data name="AboutPageDescription.Text" xml:space="preserve"><value>A clean, native weather app for Windows.</value></data>
+  <data name="AboutVersionLabel.Text" xml:space="preserve"><value>Version</value></data>
+  <data name="AboutPublisherLabel.Text" xml:space="preserve"><value>Publisher</value></data>
+  <data name="AboutPublisherValue.Text" xml:space="preserve"><value>米来吉</value></data>
+  <data name="ViewInStoreButton.Content" xml:space="preserve"><value>View in Microsoft Store</value></data>
+  <data name="DataServicesSectionTitle.Text" xml:space="preserve"><value>Data services</value></data>
+  <data name="DataServicesSectionDescription.Text" xml:space="preserve"><value>ClearSky Weather uses the following services according to your settings.</value></data>
+  <data name="OpenMeteoAboutDescription.Text" xml:space="preserve"><value>Provides weather forecasts and air-quality data.</value></data>
+  <data name="QWeatherAboutName.Text" xml:space="preserve"><value>QWeather</value></data>
+  <data name="QWeatherAboutDescription.Text" xml:space="preserve"><value>Optional weather, air-quality, and weather-alert service.</value></data>
+  <data name="BigDataCloudAboutDescription.Text" xml:space="preserve"><value>Resolves the device location to a city or locality name.</value></data>
+  <data name="LegalSectionTitle.Text" xml:space="preserve"><value>Privacy, licenses, and support</value></data>
+  <data name="PrivacyPolicyButton.Content" xml:space="preserve"><value>Privacy policy</value></data>
+  <data name="ThirdPartyNoticesButton.Content" xml:space="preserve"><value>Third-party licenses and notices</value></data>
+  <data name="FeedbackButton.Content" xml:space="preserve"><value>Send feedback</value></data>
+  <data name="ProjectHomepageButton.Content" xml:space="preserve"><value>Project homepage</value></data>
+  <data name="WeatherDisclaimerTitle.Text" xml:space="preserve"><value>Weather information notice</value></data>
+  <data name="WeatherDisclaimerDescription.Text" xml:space="preserve"><value>Weather and alert information may be delayed or inaccurate. Follow information issued by local authorities.</value></data>
+</root>

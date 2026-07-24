@@ -19,6 +19,8 @@ public partial class App : Application
 
     public App()
     {
+        WindowsAppLanguageService.ApplyPrimaryLanguageOverride(
+            new WindowsAppPreferencesService().Load().Language);
         InitializeComponent();
         _host = WeatherAppHost.Create();
     }
@@ -135,4 +137,5 @@ public partial class App : Application
         };
         MainWindow?.ApplyThemePalette();
     }
+
 }

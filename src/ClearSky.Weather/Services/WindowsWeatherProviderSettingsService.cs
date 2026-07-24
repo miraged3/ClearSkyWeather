@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using ClearSky.Weather.Infrastructure.Providers;
 using ClearSky.Weather.Infrastructure.Providers.QWeather;
+using ClearSky.Weather.Core.Localization;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 using Windows.Foundation.Collections;
@@ -11,7 +12,8 @@ namespace ClearSky.Weather.Services;
 
 public sealed class WindowsWeatherProviderSettingsService(
     IConfiguration configuration,
-    IOptions<QWeatherOptions> qWeatherOptions) : IWeatherProviderSettingsService
+    IOptions<QWeatherOptions> qWeatherOptions,
+    IAppLanguageService languageService) : IWeatherProviderSettingsService
 {
     private const string CredentialUserName = "qweather";
     private const string ApiKeyResource = "ClearSky.Weather.QWeather.ApiKey";
@@ -21,12 +23,15 @@ public sealed class WindowsWeatherProviderSettingsService(
         var defaults = qWeatherOptions.Value;
         var values = ApplicationData.Current.LocalSettings.Values;
         return new WeatherProviderSettings(
-            GetString(values, "Weather.DefaultProvider", configuration["WeatherProviders:DefaultProvider"] ?? "mock"),
+            NormalizeProviderId(GetString(
+                values,
+                "Weather.DefaultProvider",
+                configuration["WeatherProviders:DefaultProvider"] ?? "open-meteo")),
             new QWeatherRuntimeSettings(
                 GetBoolean(values, "QWeather.Enabled", defaults.Enabled),
                 GetString(values, "QWeather.BaseAddress", defaults.BaseAddress),
                 ReadSecret(ApiKeyResource, defaults.ApiKey),
-                GetString(values, "QWeather.Language", defaults.Language),
+                languageService.WeatherApiLanguage,
                 defaults.RequestTimeout,
                 defaults.HourlyForecastHours,
                 defaults.DailyForecastDays),
@@ -84,4 +89,9 @@ public sealed class WindowsWeatherProviderSettingsService(
 
     private static bool GetBoolean(IPropertySet values, string key, bool fallback) =>
         values.TryGetValue(key, out var value) && value is bool result ? result : fallback;
+
+    private static string NormalizeProviderId(string providerId) =>
+        string.Equals(providerId, "mock", StringComparison.OrdinalIgnoreCase)
+            ? "open-meteo"
+            : providerId;
 }

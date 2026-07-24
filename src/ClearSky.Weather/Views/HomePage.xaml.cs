@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
 using Windows.Foundation;
+using Windows.System;
 using Windows.UI.ViewManagement;
 
 namespace ClearSky.Weather.Views;
@@ -91,6 +92,15 @@ public sealed partial class HomePage : Page
         if (e.PropertyName == nameof(HomeViewModel.IsLoading))
         {
             DispatcherQueue.TryEnqueue(UpdateRefreshIndicator);
+        }
+
+        if (e.PropertyName == nameof(HomeViewModel.NeedsLocationSetup))
+        {
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                UpdateCurrentWeatherIconLayers();
+                RestartCurrentWeatherAnimation();
+            });
         }
     }
 
@@ -195,7 +205,12 @@ public sealed partial class HomePage : Page
         var isLoading = ViewModel.IsLoading;
         RefreshIcon.Visibility = isLoading ? Visibility.Collapsed : Visibility.Visible;
         RefreshProgressRing.Visibility = isLoading ? Visibility.Visible : Visibility.Collapsed;
-        AutomationProperties.SetName(RefreshButton, isLoading ? "正在刷新天气" : "刷新天气");
+        var languageService = App.Services.GetRequiredService<ClearSky.Weather.Core.Localization.IAppLanguageService>();
+        AutomationProperties.SetName(
+            RefreshButton,
+            isLoading
+                ? languageService.Localize("正在刷新天气", "Refreshing weather")
+                : languageService.Localize("刷新天气", "Refresh weather"));
     }
 
     private void RestartCurrentWeatherAnimation()
@@ -203,6 +218,7 @@ public sealed partial class HomePage : Page
         CurrentWeatherAnimation.Stop();
         if (_animationsEnabled &&
             _isPageLoaded &&
+            !ViewModel.NeedsLocationSetup &&
             CurrentWeatherIcon.Visibility == Visibility.Visible &&
             CurrentWeatherAnimation.IsAnimatedVisualLoaded)
         {
@@ -240,10 +256,43 @@ public sealed partial class HomePage : Page
             Frame.Navigate(typeof(AlertDetailPage), item);
         }
     }
+
+    private void OnSearchCityClick(object sender, RoutedEventArgs e) =>
+        Frame.Navigate(typeof(CitiesPage), CitiesNavigationMode.FocusSearch);
+
+    private async void OnLocationSettingsClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (!await Launcher.LaunchUriAsync(new Uri("ms-settings:privacy-location")))
+            {
+                SetLocationSettingsError();
+            }
+        }
+        catch (Exception)
+        {
+            SetLocationSettingsError();
+        }
+    }
+
+    private void SetLocationSettingsError()
+    {
+        var languageService = App.Services.GetRequiredService<
+            ClearSky.Weather.Core.Localization.IAppLanguageService>();
+        ViewModel.LocationSetupMessage = languageService.Localize(
+            "无法打开 Windows 位置设置。",
+            "Windows location settings could not be opened.");
+    }
 }
 
 internal enum HomeNavigationMode
 {
     Default,
     RefreshWeather,
+}
+
+internal enum CitiesNavigationMode
+{
+    Default,
+    FocusSearch,
 }

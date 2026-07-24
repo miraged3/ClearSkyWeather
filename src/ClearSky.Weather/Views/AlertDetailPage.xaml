@@ -64,7 +64,7 @@
       </VisualStateManager.VisualStateGroups>
 
       <StackPanel Spacing="0">
-        <Button x:Name="BackButton" Click="OnBackClick"
+        <Button x:Name="BackButton" x:Uid="BackToWeatherButton" Click="OnBackClick"
           Padding="0,4" Margin="0,0,0,12"
           HorizontalAlignment="Left"
           Background="Transparent" BorderThickness="0"
@@ -74,7 +74,7 @@
           ToolTipService.ToolTip="返回天气页面">
           <StackPanel Orientation="Horizontal" Spacing="7">
             <FontIcon Glyph="&#xE72B;" FontSize="13" />
-            <TextBlock Text="返回天气" FontSize="13" FontWeight="SemiBold" />
+            <TextBlock x:Uid="BackToWeatherLabel" Text="返回天气" FontSize="13" FontWeight="SemiBold" />
           </StackPanel>
         </Button>
 
@@ -130,7 +130,7 @@
             <Rectangle Fill="{ThemeResource AppOverlayForegroundBrush}"
               Opacity="0.38" />
             <StackPanel Grid.Column="1" Spacing="4">
-              <TextBlock Text="发布机构" Style="{StaticResource MetadataLabelStyle}" />
+              <TextBlock x:Uid="AlertSenderLabel" Text="发布机构" Style="{StaticResource MetadataLabelStyle}" />
               <TextBlock Text="{x:Bind ViewModel.Sender, Mode=OneWay}"
                 Style="{StaticResource MetadataValueStyle}" />
             </StackPanel>
@@ -144,7 +144,7 @@
             <Rectangle Fill="{ThemeResource AppOverlayForegroundBrush}"
               Opacity="0.38" />
             <StackPanel Grid.Column="1" Spacing="4">
-              <TextBlock Text="发布时间" Style="{StaticResource MetadataLabelStyle}" />
+              <TextBlock x:Uid="AlertIssuedAtLabel" Text="发布时间" Style="{StaticResource MetadataLabelStyle}" />
               <TextBlock Text="{x:Bind ViewModel.IssuedAt, Mode=OneWay}"
                 Style="{StaticResource MetadataValueStyle}" />
             </StackPanel>
@@ -159,7 +159,7 @@
             <Rectangle Fill="{ThemeResource AppOverlayForegroundBrush}"
               Opacity="0.38" />
             <StackPanel Grid.Column="1" Spacing="4">
-              <TextBlock Text="有效期" Style="{StaticResource MetadataLabelStyle}" />
+              <TextBlock x:Uid="AlertValidityLabel" Text="有效期" Style="{StaticResource MetadataLabelStyle}" />
               <TextBlock Text="{x:Bind ViewModel.Validity, Mode=OneWay}"
                 Style="{StaticResource MetadataValueStyle}" />
             </StackPanel>
@@ -171,7 +171,7 @@
 
         <StackPanel x:Name="ContentSections" Spacing="0">
           <StackPanel>
-            <TextBlock Text="预警说明" Margin="0,26,0,0"
+            <TextBlock x:Uid="AlertDescriptionTitle" Text="预警说明" Margin="0,26,0,0"
               Style="{StaticResource OverlaySectionTitleStyle}" />
             <Grid x:Name="DescriptionContent" Padding="16,16,4,22"
               ColumnSpacing="14">
@@ -191,7 +191,7 @@
           <StackPanel Visibility="{x:Bind ViewModel.CriteriaVisibility, Mode=OneWay}">
             <Rectangle Height="1"
               Fill="{ThemeResource AppOverlayForegroundBrush}" Opacity="0.18" />
-            <TextBlock Text="预警标准" Margin="0,26,0,0"
+            <TextBlock x:Uid="AlertCriteriaTitle" Text="预警标准" Margin="0,26,0,0"
               Style="{StaticResource OverlaySectionTitleStyle}" />
             <Grid x:Name="CriteriaContent" Padding="16,16,4,22"
               ColumnSpacing="14">
@@ -211,7 +211,7 @@
           <StackPanel Visibility="{x:Bind ViewModel.InstructionVisibility, Mode=OneWay}">
             <Rectangle Height="1"
               Fill="{ThemeResource AppOverlayForegroundBrush}" Opacity="0.18" />
-            <TextBlock Text="防御指南" Margin="0,26,0,0"
+            <TextBlock x:Uid="AlertInstructionTitle" Text="防御指南" Margin="0,26,0,0"
               Style="{StaticResource OverlaySectionTitleStyle}" />
             <Grid x:Name="InstructionContent" Padding="16,16,4,22"
               ColumnSpacing="14">

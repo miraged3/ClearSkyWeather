@@ -1,4 +1,5 @@
 using ClearSky.Weather.Core.Providers;
+using ClearSky.Weather.Core.Localization;
 using ClearSky.Weather.Infrastructure;
 using ClearSky.Weather.Infrastructure.Persistence;
 using ClearSky.Weather.Infrastructure.Providers;
@@ -25,10 +26,11 @@ internal static class WeatherAppHost
         builder.Services.AddSingleton<IWeatherAlertBackgroundTaskService, WindowsWeatherAlertBackgroundTaskService>();
         builder.Services.AddSingleton<IDeviceLocationService, WindowsDeviceLocationService>();
         builder.Services.AddSingleton<IAppPreferencesService, WindowsAppPreferencesService>();
+        builder.Services.AddSingleton<IAppLanguageService, WindowsAppLanguageService>();
         builder.Services.AddSingleton<IAppThemeService, WindowsAppThemeService>();
         builder.Services.AddSingleton<IWindowPlacementService, WindowsWindowPlacementService>();
-        builder.Services.AddSingleton<IWeatherSceneStateService, WeatherSceneStateService>();
-        builder.Services.AddTransient<HomeViewModel>();
+        builder.Services.AddSingleton<IWeatherBackgroundStateService, WeatherBackgroundStateService>();
+        builder.Services.AddSingleton<HomeViewModel>();
         builder.Services.AddTransient<CitiesViewModel>();
         builder.Services.AddTransient<SettingsViewModel>();
         return builder.Build();

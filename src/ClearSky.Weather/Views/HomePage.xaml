@@ -35,7 +35,77 @@
         </VisualStateGroup>
       </VisualStateManager.VisualStateGroups>
 
-      <StackPanel x:Name="WeatherContent" Spacing="0">
+      <Grid Visibility="{x:Bind ViewModel.LocationSetupVisibility, Mode=OneWay}"
+        MinHeight="480">
+        <StackPanel MaxWidth="520" HorizontalAlignment="Center"
+          VerticalAlignment="Center" Spacing="0">
+          <Border Width="76" Height="76" CornerRadius="38"
+            HorizontalAlignment="Center"
+            Background="{ThemeResource AppCardBackgroundBrush}">
+            <FontIcon Glyph="&#xE81D;" FontSize="32"
+              Foreground="{ThemeResource AppOverlayForegroundBrush}" />
+          </Border>
+
+          <TextBlock x:Uid="LocationSetupTitle" Text="选择你的天气位置"
+            Margin="0,24,0,0" TextAlignment="Center"
+            Style="{StaticResource OverlayTextStyle}"
+            FontSize="28" FontWeight="SemiBold" TextWrapping="Wrap" />
+          <TextBlock x:Uid="LocationSetupDescription"
+            Text="获取当地天气、逐小时预报和空气质量。"
+            Margin="0,8,0,0" TextAlignment="Center"
+            Style="{StaticResource OverlayTextStyle}"
+            FontSize="14" Opacity="0.72" TextWrapping="Wrap" />
+
+          <StackPanel Width="280" Margin="0,28,0,0" Spacing="10"
+            HorizontalAlignment="Center">
+            <Button Command="{x:Bind ViewModel.UseCurrentLocationCommand}"
+              HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+              Padding="16,10" CornerRadius="8"
+              AutomationProperties.Name="{x:Bind ViewModel.UseCurrentLocationText, Mode=OneWay}">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <FontIcon Glyph="&#xE81D;" FontSize="15"
+                  Visibility="{x:Bind ViewModel.LocationIconVisibility, Mode=OneWay}" />
+                <ProgressRing Width="16" Height="16"
+                  IsActive="{x:Bind ViewModel.IsLocating, Mode=OneWay}"
+                  Visibility="{x:Bind ViewModel.LocationProgressVisibility, Mode=OneWay}" />
+                <TextBlock Text="{x:Bind ViewModel.UseCurrentLocationText, Mode=OneWay}"
+                  FontSize="14" FontWeight="SemiBold" />
+              </StackPanel>
+            </Button>
+            <Button x:Uid="SearchCitySetupButton" Click="OnSearchCityClick"
+              HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+              Padding="16,10" CornerRadius="8"
+              Background="{ThemeResource AppCardBackgroundBrush}"
+              BorderThickness="0" AutomationProperties.Name="搜索城市">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <FontIcon Glyph="&#xE721;" FontSize="15" />
+                <TextBlock x:Uid="SearchCitySetupLabel" Text="搜索城市"
+                  FontSize="14" FontWeight="SemiBold" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+
+          <TextBlock Text="{x:Bind ViewModel.LocationSetupMessage, Mode=OneWay}"
+            Visibility="{x:Bind ViewModel.LocationSetupMessageVisibility, Mode=OneWay}"
+            Margin="0,16,0,0" TextAlignment="Center"
+            Foreground="{ThemeResource SystemFillColorCautionBrush}"
+            FontSize="13" TextWrapping="Wrap" />
+          <HyperlinkButton x:Uid="LocationSetupSettingsLink"
+            Content="打开位置设置" Click="OnLocationSettingsClick"
+            Visibility="{x:Bind ViewModel.LocationSettingsVisibility, Mode=OneWay}"
+            Margin="0,4,0,0" Padding="8,6" HorizontalAlignment="Center"
+            Foreground="{ThemeResource AppOverlayForegroundBrush}"
+            FontSize="13" />
+          <TextBlock x:Uid="LocationSetupPrivacyNote"
+            Text="仅在你主动选择后请求位置权限。"
+            Margin="0,18,0,0" TextAlignment="Center"
+            Style="{StaticResource OverlayTextStyle}"
+            FontSize="11" Opacity="0.58" TextWrapping="Wrap" />
+        </StackPanel>
+      </Grid>
+
+      <StackPanel x:Name="WeatherContent" Spacing="0"
+        Visibility="{x:Bind ViewModel.WeatherContentVisibility, Mode=OneWay}">
         <StackPanel.RenderTransform>
           <TranslateTransform x:Name="WeatherContentTranslation" />
         </StackPanel.RenderTransform>
@@ -48,19 +118,27 @@
             <TextBlock Text="{x:Bind ViewModel.LocationName, Mode=OneWay}"
               Style="{StaticResource OverlayTextStyle}"
               FontSize="28" FontWeight="SemiBold" />
-            <StackPanel Orientation="Horizontal" Spacing="10">
-              <TextBlock Text="{x:Bind ViewModel.LocationContext, Mode=OneWay}"
-                Style="{StaticResource OverlayTextStyle}" FontSize="12" Opacity="0.72"
-                Visibility="{x:Bind ViewModel.LocationContextVisibility, Mode=OneWay}" />
+            <StackPanel Orientation="Horizontal" Spacing="9">
+              <StackPanel Orientation="Horizontal" Spacing="5"
+                Visibility="{x:Bind ViewModel.LocationContextVisibility, Mode=OneWay}">
+                <FontIcon Glyph="&#xE81D;" FontSize="12" Opacity="0.72"
+                  Foreground="{ThemeResource AppOverlayForegroundBrush}" />
+                <TextBlock Text="{x:Bind ViewModel.LocationContext, Mode=OneWay}"
+                  Style="{StaticResource OverlayTextStyle}" FontSize="12" Opacity="0.72" />
+              </StackPanel>
               <Rectangle Width="3" Height="3" RadiusX="2" RadiusY="2"
                 Fill="{ThemeResource AppOverlayForegroundBrush}" Opacity="0.56"
                 VerticalAlignment="Center"
                 Visibility="{x:Bind ViewModel.LocationContextVisibility, Mode=OneWay}" />
-              <TextBlock Text="{x:Bind ViewModel.UpdatedAt, Mode=OneWay}"
-                Style="{StaticResource OverlayTextStyle}" FontSize="12" Opacity="0.72" />
+              <StackPanel Orientation="Horizontal" Spacing="5">
+                <FontIcon Glyph="&#xE917;" FontSize="12" Opacity="0.72"
+                  Foreground="{ThemeResource AppOverlayForegroundBrush}" />
+                <TextBlock Text="{x:Bind ViewModel.UpdatedAt, Mode=OneWay}"
+                  Style="{StaticResource OverlayTextStyle}" FontSize="12" Opacity="0.72" />
+              </StackPanel>
             </StackPanel>
           </StackPanel>
-          <Button x:Name="RefreshButton" Grid.Column="1"
+          <Button x:Name="RefreshButton" x:Uid="RefreshWeatherButton" Grid.Column="1"
             Width="36" Height="36" Padding="0"
             Margin="12,0,0,0" VerticalAlignment="Top"
             Background="Transparent" BorderThickness="0" Opacity="0.68"
@@ -159,8 +237,12 @@
                 <Rectangle Fill="{ThemeResource AppOverlayForegroundBrush}" Opacity="0.38"
                   VerticalAlignment="Stretch" />
                 <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
-                  <TextBlock Text="{x:Bind Label}" Style="{StaticResource OverlayTextStyle}"
-                    FontSize="11" CharacterSpacing="80" Opacity="0.62" />
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <FontIcon Glyph="{x:Bind IconGlyph}" FontSize="12" Opacity="0.62"
+                      Foreground="{ThemeResource AppOverlayForegroundBrush}" />
+                    <TextBlock Text="{x:Bind Label}" Style="{StaticResource OverlayTextStyle}"
+                      FontSize="11" CharacterSpacing="80" Opacity="0.62" />
+                  </StackPanel>
                   <TextBlock Text="{x:Bind Value}" Style="{StaticResource OverlayTextStyle}"
                     FontSize="16" FontWeight="SemiBold" TextWrapping="NoWrap"
                     TextTrimming="CharacterEllipsis"
@@ -178,7 +260,11 @@
         <Rectangle Height="1" Fill="{ThemeResource AppOverlayForegroundBrush}" Opacity="0.24" />
 
         <Grid Margin="0,24,0,12">
-          <TextBlock Text="逐小时预报" Style="{StaticResource OverlaySectionTitleStyle}" />
+          <StackPanel Orientation="Horizontal" Spacing="9">
+            <FontIcon Glyph="&#xE917;" FontSize="17" Opacity="0.72"
+              Foreground="{ThemeResource AppOverlayForegroundBrush}" />
+            <TextBlock x:Uid="HourlyForecastTitle" Text="逐小时预报" Style="{StaticResource OverlaySectionTitleStyle}" />
+          </StackPanel>
         </Grid>
         <ScrollViewer HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Hidden"
           VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
@@ -252,23 +338,27 @@
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="Auto" />
           </Grid.ColumnDefinitions>
-          <TextBlock Text="七日预报" Style="{StaticResource OverlaySectionTitleStyle}" />
+          <StackPanel Orientation="Horizontal" Spacing="9">
+            <FontIcon Glyph="&#xE787;" FontSize="17" Opacity="0.72"
+              Foreground="{ThemeResource AppOverlayForegroundBrush}" />
+            <TextBlock x:Uid="DailyForecastTitle" Text="七日预报" Style="{StaticResource OverlaySectionTitleStyle}" />
+          </StackPanel>
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="14"
             VerticalAlignment="Center">
-            <Button Padding="0,2" Background="Transparent" BorderThickness="0"
+            <Button x:Uid="DailyListButton" Padding="0,2" Background="Transparent" BorderThickness="0"
               Click="OnDailyListViewClick" AutomationProperties.Name="显示列表视图">
               <StackPanel Spacing="3">
-                <TextBlock x:Name="DailyListModeLabel" Text="列表"
+                <TextBlock x:Name="DailyListModeLabel" x:Uid="DailyListLabel" Text="列表"
                   Style="{StaticResource OverlayTextStyle}" FontSize="11"
                   FontWeight="SemiBold" />
                 <Rectangle x:Name="DailyListModeIndicator" Height="2"
                   Fill="{ThemeResource AppOverlayForegroundBrush}" />
               </StackPanel>
             </Button>
-            <Button Padding="0,2" Background="Transparent" BorderThickness="0"
+            <Button x:Uid="DailyChartButton" Padding="0,2" Background="Transparent" BorderThickness="0"
               Click="OnDailyChartViewClick" AutomationProperties.Name="显示折线视图">
               <StackPanel Spacing="3">
-                <TextBlock x:Name="DailyChartModeLabel" Text="折线"
+                <TextBlock x:Name="DailyChartModeLabel" x:Uid="DailyChartLabel" Text="折线"
                   Style="{StaticResource OverlayTextStyle}" FontSize="11" Opacity="0.52" />
                 <Rectangle x:Name="DailyChartModeIndicator" Height="2"
                   Fill="{ThemeResource AppOverlayForegroundBrush}"
@@ -442,8 +532,12 @@
             <ColumnDefinition Width="*" />
           </Grid.ColumnDefinitions>
           <StackPanel Spacing="0">
-            <TextBlock Text="空气质量" Style="{StaticResource OverlayTextStyle}"
-              FontSize="11" FontWeight="SemiBold" CharacterSpacing="100" Opacity="0.64" />
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <FontIcon Glyph="&#xE8BE;" FontSize="12" Opacity="0.64"
+                Foreground="{ThemeResource AppOverlayForegroundBrush}" />
+              <TextBlock x:Uid="AirQualityTitle" Text="空气质量" Style="{StaticResource OverlayTextStyle}"
+                FontSize="11" FontWeight="SemiBold" CharacterSpacing="100" Opacity="0.64" />
+            </StackPanel>
             <TextBlock x:Name="AirQualityAqi"
               Text="{x:Bind ViewModel.AirQualityAqi, Mode=OneWay}"
               Style="{StaticResource OverlayTextStyle}"
@@ -485,6 +579,15 @@
               TextWrapping="Wrap" Foreground="{ThemeResource SystemFillColorCautionBrush}" />
           </StackPanel>
         </Grid>
+
+        <HyperlinkButton Content="{x:Bind ViewModel.WeatherAttributionText, Mode=OneWay}"
+          NavigateUri="{x:Bind ViewModel.WeatherAttributionUri, Mode=OneWay}"
+          Visibility="{x:Bind ViewModel.WeatherAttributionVisibility, Mode=OneWay}"
+          AutomationProperties.Name="{x:Bind ViewModel.WeatherAttributionText, Mode=OneWay}"
+          ToolTipService.ToolTip="{x:Bind ViewModel.WeatherAttributionText, Mode=OneWay}"
+          Margin="0,16,0,0" Padding="0" HorizontalAlignment="Center"
+          FontSize="11" Opacity="0.62"
+          Foreground="{ThemeResource AppOverlayForegroundBrush}" />
       </StackPanel>
     </Grid>
   </ScrollViewer>

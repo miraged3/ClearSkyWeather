@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using ClearSky.Weather.Core.Models;
+using ClearSky.Weather.Core.Localization;
 using ClearSky.Weather.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Windowing;
@@ -16,12 +17,12 @@ namespace ClearSky.Weather;
 public sealed partial class MainWindow : Window
 {
     private static readonly Duration BackgroundTransitionDuration = new(
-        TimeSpan.FromMilliseconds(500));
+        TimeSpan.FromMilliseconds(1000));
     private static readonly Duration ReducedBackgroundTransitionDuration = new(
         TimeSpan.FromMilliseconds(100));
     private const double IncomingBackgroundInitialScale = 1.015;
 
-    private readonly IWeatherSceneStateService _sceneStateService;
+    private readonly IWeatherBackgroundStateService _backgroundStateService;
     private readonly bool _animationsEnabled;
     private bool _backgroundLoaded;
     private bool _hasBackgroundImage;
@@ -31,10 +32,13 @@ public sealed partial class MainWindow : Window
     private string? _currentBackgroundKey;
     private string? _incomingBackgroundKey;
     private Color _wallpaperContrastColor = Color.FromArgb(255, 255, 255, 255);
+    private Color? _incomingWallpaperContrastColor;
 
     public MainWindow()
     {
         InitializeComponent();
+        Title = App.Services.GetRequiredService<IAppLanguageService>()
+            .Localize("晴空天气", "ClearSky Weather");
         WindowRoot.ActualThemeChanged += OnActualThemeChanged;
         SystemBackdrop = new DesktopAcrylicBackdrop();
         ExtendsContentIntoTitleBar = true;
@@ -43,8 +47,8 @@ public sealed partial class MainWindow : Window
         AppWindow.TitleBar.ButtonBackgroundColor = transparent;
         AppWindow.TitleBar.ButtonInactiveBackgroundColor = transparent;
         App.Services.GetRequiredService<IWindowPlacementService>().Attach(this);
-        _sceneStateService = App.Services.GetRequiredService<IWeatherSceneStateService>();
-        _sceneStateService.SceneChanged += OnWeatherSceneChanged;
+        _backgroundStateService = App.Services.GetRequiredService<IWeatherBackgroundStateService>();
+        _backgroundStateService.BackgroundChanged += OnWeatherBackgroundChanged;
         _animationsEnabled = new UISettings().AnimationsEnabled;
     }
 
@@ -57,11 +61,6 @@ public sealed partial class MainWindow : Window
 
         _backgroundLoaded = true;
         await RefreshBackgroundAsync();
-        ApplyBackgroundPreferences();
-    }
-
-    internal void ApplyBackgroundPreferences()
-    {
         ApplyThemePalette();
     }
 
@@ -77,30 +76,11 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        if (WindowRoot.ActualTheme == ElementTheme.Light)
-        {
-            ApplyPalette(
-                Color.FromArgb(255, 20, 20, 20),
-                Color.FromArgb(52, 255, 255, 255));
-            return;
-        }
-
-        if (WindowRoot.ActualTheme == ElementTheme.Dark)
-        {
-            ApplyPalette(
-                Color.FromArgb(255, 255, 255, 255),
-                Color.FromArgb(105, 0, 0, 0));
-            return;
-        }
-
         ApplyContrastColor(_wallpaperContrastColor);
     }
 
     private void OnActualThemeChanged(FrameworkElement sender, object args) =>
         ApplyThemePalette();
-
-    internal static string GetAnimationDiagnosticsText() =>
-        "静态壁纸模式 · 天气动画已停用";
 
     internal async Task RefreshBackgroundAsync()
     {
@@ -120,26 +100,26 @@ public sealed partial class MainWindow : Window
         }
 
         _usingCustomBackground = false;
-        await ApplyWeatherBackgroundAsync(_sceneStateService.Current);
+        await ApplyWeatherBackgroundAsync(_backgroundStateService.Current);
     }
 
-    private void OnWeatherSceneChanged(object? sender, Rendering.WeatherSceneInput scene)
+    private void OnWeatherBackgroundChanged(object? sender, WeatherBackgroundState state)
     {
         if (!_backgroundLoaded || _usingCustomBackground)
         {
             return;
         }
 
-        DispatcherQueue.TryEnqueue(() => _ = ApplyWeatherBackgroundAsync(scene));
+        DispatcherQueue.TryEnqueue(() => _ = ApplyWeatherBackgroundAsync(state));
     }
 
-    private async Task ApplyWeatherBackgroundAsync(Rendering.WeatherSceneInput scene)
+    private async Task ApplyWeatherBackgroundAsync(WeatherBackgroundState state)
     {
         try
         {
             var assetPath = WeatherBackgroundSelector.GetAssetPath(
-                scene.Condition,
-                ViewModels.WeatherPresentation.IsDaytime(scene.LocalTime));
+                state.Condition,
+                ViewModels.WeatherPresentation.IsDaytime(state.LocalTime));
             var file = await StorageFile.GetFileFromApplicationUriAsync(
                 new Uri($"ms-appx:///{assetPath}"));
             await ApplyBackgroundAsync(file);
@@ -148,7 +128,7 @@ public sealed partial class MainWindow : Window
         {
             var white = Color.FromArgb(255, 255, 255, 255);
             _wallpaperContrastColor = white;
-            ApplyBackgroundPreferences();
+            ApplyThemePalette();
         }
     }
 
@@ -194,9 +174,6 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        _wallpaperContrastColor = contrastColor;
-        ApplyBackgroundPreferences();
-
         StopBackgroundTransition();
         if (!_hasBackgroundImage)
         {
@@ -205,19 +182,26 @@ public sealed partial class MainWindow : Window
             BackgroundImageScale.ScaleX = 1;
             BackgroundImageScale.ScaleY = 1;
             _currentBackgroundKey = backgroundKey;
+            _wallpaperContrastColor = contrastColor;
             _hasBackgroundImage = true;
+            ApplyThemePalette();
             return;
         }
 
         if (string.Equals(_currentBackgroundKey, backgroundKey, StringComparison.OrdinalIgnoreCase))
         {
+            _wallpaperContrastColor = contrastColor;
+            ApplyThemePalette();
             return;
         }
 
-        BeginBackgroundTransition(background, backgroundKey);
+        BeginBackgroundTransition(background, backgroundKey, contrastColor);
     }
 
-    private void BeginBackgroundTransition(BitmapImage background, string backgroundKey)
+    private void BeginBackgroundTransition(
+        BitmapImage background,
+        string backgroundKey,
+        Color contrastColor)
     {
         IncomingBackgroundImage.Source = background;
         IncomingBackgroundImage.Opacity = 0;
@@ -226,6 +210,7 @@ public sealed partial class MainWindow : Window
             : 1;
         IncomingBackgroundImageScale.ScaleY = IncomingBackgroundImageScale.ScaleX;
         _incomingBackgroundKey = backgroundKey;
+        _incomingWallpaperContrastColor = contrastColor;
 
         var duration = _animationsEnabled
             ? BackgroundTransitionDuration
@@ -260,6 +245,8 @@ public sealed partial class MainWindow : Window
                 duration));
         }
 
+        AddPaletteAnimations(storyboard, contrastColor, duration);
+
         storyboard.Completed += (_, _) => CompleteBackgroundTransition(storyboard);
         _backgroundTransition = storyboard;
         storyboard.Begin();
@@ -277,12 +264,81 @@ public sealed partial class MainWindow : Window
             From = from,
             To = to,
             Duration = duration,
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut },
             EnableDependentAnimation = true,
         };
         Storyboard.SetTarget(animation, target);
         Storyboard.SetTargetProperty(animation, property);
         return animation;
+    }
+
+    private static ColorAnimation CreateColorAnimation(
+        DependencyObject target,
+        string property,
+        Color from,
+        Color to,
+        Duration duration)
+    {
+        var animation = new ColorAnimation
+        {
+            From = from,
+            To = to,
+            Duration = duration,
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut },
+            EnableDependentAnimation = true,
+        };
+        Storyboard.SetTarget(animation, target);
+        Storyboard.SetTargetProperty(animation, property);
+        return animation;
+    }
+
+    private static void AddPaletteAnimations(
+        Storyboard storyboard,
+        Color foreground,
+        Duration duration)
+    {
+        if (new AccessibilitySettings().HighContrast)
+        {
+            return;
+        }
+
+        if (Application.Current.Resources["AppOverlayForegroundBrush"]
+            is SolidColorBrush foregroundBrush)
+        {
+            storyboard.Children.Add(CreateColorAnimation(
+                foregroundBrush,
+                nameof(SolidColorBrush.Color),
+                foregroundBrush.Color,
+                foreground,
+                duration));
+        }
+
+        if (Application.Current.Resources["AppOverlayForegroundMutedBrush"]
+            is SolidColorBrush mutedBrush)
+        {
+            var mutedForeground = Color.FromArgb(
+                191,
+                foreground.R,
+                foreground.G,
+                foreground.B);
+            storyboard.Children.Add(CreateColorAnimation(
+                mutedBrush,
+                nameof(SolidColorBrush.Color),
+                mutedBrush.Color,
+                mutedForeground,
+                duration));
+        }
+
+        if (Application.Current.Resources["AppOverlayReadabilityBrush"]
+            is SolidColorBrush readabilityBrush)
+        {
+            storyboard.Children.Add(CreateColorAnimation(
+                readabilityBrush,
+                nameof(SolidColorBrush.Color),
+                readabilityBrush.Color,
+                GetOverlayColor(foreground),
+                duration));
+        }
     }
 
     private void CompleteBackgroundTransition(Storyboard storyboard)
@@ -318,6 +374,7 @@ public sealed partial class MainWindow : Window
         BackgroundImageScale.ScaleX = 1;
         BackgroundImageScale.ScaleY = 1;
         ResetIncomingBackground();
+        ApplyThemePalette();
     }
 
     private void PromoteIncomingBackground()
@@ -327,7 +384,12 @@ public sealed partial class MainWindow : Window
         BackgroundImageScale.ScaleX = 1;
         BackgroundImageScale.ScaleY = 1;
         _currentBackgroundKey = _incomingBackgroundKey;
+        if (_incomingWallpaperContrastColor is { } contrastColor)
+        {
+            _wallpaperContrastColor = contrastColor;
+        }
         ResetIncomingBackground();
+        ApplyThemePalette();
     }
 
     private void ResetIncomingBackground()
@@ -337,17 +399,22 @@ public sealed partial class MainWindow : Window
         IncomingBackgroundImageScale.ScaleX = 1;
         IncomingBackgroundImageScale.ScaleY = 1;
         _incomingBackgroundKey = null;
+        _incomingWallpaperContrastColor = null;
     }
 
     private void ApplyContrastColor(Color color)
     {
-        var foregroundLuminance = 0.2126 * color.R
-            + 0.7152 * color.G
-            + 0.0722 * color.B;
-        var overlay = foregroundLuminance >= 128
+        ApplyPalette(color, GetOverlayColor(color));
+    }
+
+    private static Color GetOverlayColor(Color foreground)
+    {
+        var foregroundLuminance = 0.2126 * foreground.R
+            + 0.7152 * foreground.G
+            + 0.0722 * foreground.B;
+        return foregroundLuminance >= 128
             ? Color.FromArgb(46, 0, 0, 0)
             : Color.FromArgb(38, 255, 255, 255);
-        ApplyPalette(color, overlay);
     }
 
     private void ApplyPalette(Color color, Color overlay)
@@ -395,7 +462,9 @@ public sealed partial class MainWindow : Window
         }
 
         var average = count == 0 ? 0d : luminance / count;
-        const double whitePreferenceThreshold = 0.38;
+        // Favor white text on colorful photographic backgrounds. Black is reserved
+        // for scenes that are genuinely close to a light, neutral surface.
+        const double whitePreferenceThreshold = 0.58;
         var useWhite = average <= whitePreferenceThreshold;
         return useWhite
             ? Color.FromArgb(255, 255, 255, 255)

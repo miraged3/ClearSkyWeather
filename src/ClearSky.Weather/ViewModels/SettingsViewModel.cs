@@ -2,6 +2,7 @@ using ClearSky.Weather.Infrastructure.Providers;
 using ClearSky.Weather.Infrastructure.Providers.QWeather;
 using ClearSky.Weather.Services;
 using ClearSky.Weather.Core.Models;
+using ClearSky.Weather.Core.Localization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.UI.Xaml;
 
@@ -13,8 +14,11 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     private readonly IWeatherAlertBackgroundTaskService _backgroundTaskService;
     private readonly IAppPreferencesService _preferencesService;
     private readonly IAppThemeService _themeService;
+    private readonly IAppLanguageService _languageService;
+    private readonly HomeViewModel _homeViewModel;
     private readonly QWeatherRuntimeSettings _runtimeDefaults;
     private CancellationTokenSource? _providerSaveCancellation;
+    private CancellationTokenSource? _weatherRefreshCancellation;
     private CancellationTokenSource? _notificationSyncCancellation;
     private bool _isInitialized;
 
@@ -23,12 +27,16 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         IWeatherAlertNotificationService alertNotificationService,
         IWeatherAlertBackgroundTaskService backgroundTaskService,
         IAppPreferencesService preferencesService,
-        IAppThemeService themeService)
+        IAppThemeService themeService,
+        IAppLanguageService languageService,
+        HomeViewModel homeViewModel)
     {
         _settingsService = settingsService;
         _backgroundTaskService = backgroundTaskService;
         _preferencesService = preferencesService;
         _themeService = themeService;
+        _languageService = languageService;
+        _homeViewModel = homeViewModel;
         var settings = settingsService.Load();
         _runtimeDefaults = settings.QWeather;
         SelectedProviderIndex = string.Equals(settings.DefaultProviderId, "qweather", StringComparison.OrdinalIgnoreCase)
@@ -41,8 +49,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         var preferences = preferencesService.Load();
         SelectedTemperatureUnitIndex = (int)preferences.TemperatureUnit;
         SelectedThemeIndex = (int)preferences.Theme;
-        SelectedBackgroundModeIndex = (int)BackgroundMode.Wallpaper;
-        SelectedWeatherRenderQualityIndex = (int)preferences.WeatherRenderQuality;
+        SelectedLanguageIndex = (int)preferences.Language;
         RefreshOnStartup = preferences.RefreshOnStartup;
         _isInitialized = true;
     }
@@ -77,10 +84,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     public partial int SelectedThemeIndex { get; set; }
 
     [ObservableProperty]
-    public partial int SelectedBackgroundModeIndex { get; set; }
-
-    [ObservableProperty]
-    public partial int SelectedWeatherRenderQualityIndex { get; set; }
+    public partial int SelectedLanguageIndex { get; set; }
 
     [ObservableProperty]
     public partial bool RefreshOnStartup { get; set; }
@@ -135,13 +139,38 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         }
     }
 
+    partial void OnSelectedLanguageIndexChanged(int value)
+    {
+        var preferences = SavePreferences();
+        if (!_isInitialized)
+        {
+            return;
+        }
+
+        _languageService.Apply(preferences.Language);
+        try
+        {
+            var settings = _settingsService.Load();
+            _settingsService.Save(settings with
+            {
+                QWeather = settings.QWeather with
+                {
+                    Language = _languageService.WeatherApiLanguage,
+                },
+            });
+        }
+        catch (Exception)
+        {
+            // The language preference remains saved even if provider settings cannot be updated.
+        }
+
+        StatusMessage = T(
+            "语言已保存，天气数据正在刷新；重启应用后界面语言将完全更新。",
+            "Language saved and weather data is refreshing. Restart the app to update the entire interface.");
+        StartWeatherRefreshAfterProviderChange();
+    }
+
     partial void OnRefreshOnStartupChanged(bool value) => SavePreferences();
-
-    partial void OnSelectedBackgroundModeIndexChanged(int value) =>
-        SavePreferences();
-
-    partial void OnSelectedWeatherRenderQualityIndexChanged(int value) =>
-        SavePreferences();
 
     partial void OnWeatherAlertNotificationsEnabledChanged(bool value)
     {
@@ -160,7 +189,8 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         }
         catch (Exception)
         {
-            StatusMessage = "暂时无法保存通知设置，请稍后重试。";
+            StatusMessage = T("暂时无法保存通知设置，请稍后重试。",
+                "Notification settings could not be saved. Please try again later.");
             return;
         }
 
@@ -168,9 +198,6 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         _notificationSyncCancellation = new CancellationTokenSource();
         _ = SynchronizeNotificationsAsync(value, _notificationSyncCancellation.Token);
     }
-
-    public AppPreferences SaveBackgroundPreferences()
-        => SavePreferences();
 
     private AppPreferences SavePreferences()
     {
@@ -185,14 +212,14 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
                 (int)AppThemePreference.Dark => AppThemePreference.Dark,
                 _ => AppThemePreference.System,
             },
-            RefreshOnStartup = RefreshOnStartup,
-            BackgroundMode = BackgroundMode.Wallpaper,
-            WeatherRenderQuality = SelectedWeatherRenderQualityIndex switch
+            Language = SelectedLanguageIndex switch
             {
-                (int)WeatherRenderQuality.Low => WeatherRenderQuality.Low,
-                (int)WeatherRenderQuality.High => WeatherRenderQuality.High,
-                _ => WeatherRenderQuality.Auto,
+                (int)AppLanguagePreference.SimplifiedChinese =>
+                    AppLanguagePreference.SimplifiedChinese,
+                (int)AppLanguagePreference.English => AppLanguagePreference.English,
+                _ => AppLanguagePreference.System,
             },
+            RefreshOnStartup = RefreshOnStartup,
         };
         if (_isInitialized)
         {
@@ -234,25 +261,34 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
             var current = _settingsService.Load();
             if (!IsQWeatherSelected)
             {
+                var openMeteoProviderChanged = !string.Equals(
+                    current.DefaultProviderId,
+                    "open-meteo",
+                    StringComparison.OrdinalIgnoreCase);
                 _settingsService.Save(current with
                 {
-                    DefaultProviderId = "mock",
+                    DefaultProviderId = "open-meteo",
                     QWeather = current.QWeather with { Enabled = false },
                     WeatherAlertNotificationsEnabled = WeatherAlertNotificationsEnabled,
                 });
                 ServiceStatusMessage = string.Empty;
+                if (openMeteoProviderChanged)
+                {
+                    StartWeatherRefreshAfterProviderChange();
+                }
                 return;
             }
 
             if (!QWeatherHostNormalizer.TryNormalize(BaseAddress, out var normalizedAddress))
             {
-                ServiceStatusMessage = "服务地址无效，请检查后重试。";
+                ServiceStatusMessage = T("服务地址无效，请检查后重试。",
+                    "The service address is invalid. Check it and try again.");
                 return;
             }
 
             if (string.IsNullOrWhiteSpace(ApiKey))
             {
-                ServiceStatusMessage = "请输入访问密钥。";
+                ServiceStatusMessage = T("请输入访问密钥。", "Enter an API key.");
                 return;
             }
 
@@ -261,16 +297,56 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
                 Enabled = true,
                 BaseAddress = normalizedAddress,
                 ApiKey = ApiKey.Trim(),
+                Language = _languageService.WeatherApiLanguage,
             };
+            var qWeatherProviderChanged = !string.Equals(
+                current.DefaultProviderId,
+                "qweather",
+                StringComparison.OrdinalIgnoreCase);
             _settingsService.Save(new WeatherProviderSettings(
                 "qweather",
                 qWeatherSettings,
                 WeatherAlertNotificationsEnabled));
             ServiceStatusMessage = string.Empty;
+            if (qWeatherProviderChanged)
+            {
+                StartWeatherRefreshAfterProviderChange();
+            }
         }
         catch (Exception)
         {
-            ServiceStatusMessage = "暂时无法保存天气服务设置，请稍后重试。";
+            ServiceStatusMessage = T("暂时无法保存天气服务设置，请稍后重试。",
+                "Weather service settings could not be saved. Please try again later.");
+        }
+    }
+
+    private void StartWeatherRefreshAfterProviderChange()
+    {
+        _weatherRefreshCancellation?.Cancel();
+        var cancellation = new CancellationTokenSource();
+        _weatherRefreshCancellation = cancellation;
+        _ = RefreshWeatherAfterProviderChangeAsync(cancellation);
+    }
+
+    private async Task RefreshWeatherAfterProviderChangeAsync(
+        CancellationTokenSource cancellation)
+    {
+        try
+        {
+            await _homeViewModel.ForceRefreshAsync(cancellation.Token);
+        }
+        catch (Exception)
+        {
+            // HomeViewModel exposes refresh failures through its own error state.
+        }
+        finally
+        {
+            if (ReferenceEquals(_weatherRefreshCancellation, cancellation))
+            {
+                _weatherRefreshCancellation = null;
+            }
+
+            cancellation.Dispose();
         }
     }
 
@@ -296,7 +372,8 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         {
             if (!cancellationToken.IsCancellationRequested)
             {
-                StatusMessage = "通知设置已保存，但后台检查暂时无法更新。";
+                StatusMessage = T("通知设置已保存，但后台检查暂时无法更新。",
+                    "Notification settings were saved, but background checks could not be updated.");
             }
         }
     }
@@ -316,4 +393,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         _notificationSyncCancellation = null;
         GC.SuppressFinalize(this);
     }
+
+    private string T(string simplifiedChinese, string english) =>
+        _languageService.Localize(simplifiedChinese, english);
 }

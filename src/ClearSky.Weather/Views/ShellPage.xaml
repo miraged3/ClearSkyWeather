@@ -51,12 +51,12 @@
       PaneClosing="OnPaneClosing" PaneClosed="OnPaneClosed"
       ItemInvoked="OnItemInvoked">
       <NavigationView.MenuItems>
-        <NavigationViewItem Content="天气" Tag="home">
+        <NavigationViewItem x:Uid="WeatherNavigationItem" Content="天气" Tag="home">
           <NavigationViewItem.Icon>
             <SymbolIcon Symbol="Home" />
           </NavigationViewItem.Icon>
         </NavigationViewItem>
-        <NavigationViewItem Content="城市" Tag="cities">
+        <NavigationViewItem x:Uid="CitiesNavigationItem" Content="城市" Tag="cities">
           <NavigationViewItem.Icon>
             <SymbolIcon Symbol="Map" />
           </NavigationViewItem.Icon>

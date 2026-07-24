@@ -1,11 +1,9 @@
-using ClearSky.Weather.Core.Models;
-using ClearSky.Weather.Rendering;
+using ClearSky.Weather.Core.Localization;
 using ClearSky.Weather.ViewModels;
 using ClearSky.Weather.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Storage.Pickers;
 
@@ -13,20 +11,16 @@ namespace ClearSky.Weather.Views;
 
 public sealed partial class SettingsPage : Page
 {
-    private readonly IWeatherSceneStateService _sceneStateService;
-    private readonly DispatcherTimer _diagnosticsTimer;
-    private bool _isLoaded;
-    private bool _updatingPreviewControls;
+    private const double WideLayoutMinimumWidth = 900;
+    private const double WideControlLaneWidth = 480;
+    private readonly IWeatherBackgroundStateService _backgroundStateService;
+    private readonly IAppLanguageService _languageService;
 
     public SettingsPage()
     {
         ViewModel = App.Services.GetRequiredService<SettingsViewModel>();
-        _sceneStateService = App.Services.GetRequiredService<IWeatherSceneStateService>();
-        _diagnosticsTimer = new DispatcherTimer
-        {
-            Interval = TimeSpan.FromMilliseconds(500),
-        };
-        _diagnosticsTimer.Tick += OnDiagnosticsTimerTick;
+        _backgroundStateService = App.Services.GetRequiredService<IWeatherBackgroundStateService>();
+        _languageService = App.Services.GetRequiredService<IAppLanguageService>();
         InitializeComponent();
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
@@ -36,24 +30,38 @@ public sealed partial class SettingsPage : Page
 
     private void OnRootLayoutSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        var isWide = e.NewSize.Width >= 760;
+        // Display selectors share one compact width and right edge. This also
+        // prevents a wide child from pushing the page beyond high-DPI viewports.
+        const double wideSelectorWidth = 320;
+        var layoutWidth = Math.Min(1120, e.NewSize.Width);
+        var isWide = layoutWidth >= WideLayoutMinimumWidth;
+        RootLayout.Width = layoutWidth;
         RootLayout.Padding = isWide
             ? new Thickness(40, 36, 40, 64)
             : new Thickness(20, 24, 20, 48);
-        SetResponsiveControlLayout(TemperatureUnitSelector, isWide, 300);
-        SetResponsiveControlLayout(ThemeSelector, isWide, 300);
-        SetResponsiveControlLayout(BackgroundModeSelector, isWide, 220);
-        SetResponsiveControlLayout(RenderQualitySelector, isWide, 220);
-        SetResponsiveControlLayout(ProviderSelector, isWide, 280);
+        var availableControlWidth = Math.Max(
+            0,
+            layoutWidth - RootLayout.Padding.Left - RootLayout.Padding.Right);
+        SetResponsiveControlLayout(
+            LanguageSelector, isWide, wideSelectorWidth, availableControlWidth);
+        SetResponsiveControlLayout(
+            TemperatureUnitSelector, isWide, wideSelectorWidth, availableControlWidth);
+        SetResponsiveControlLayout(
+            ThemeSelector, isWide, wideSelectorWidth, availableControlWidth);
+        SetResponsiveControlLayout(
+            ProviderSelector, isWide, wideSelectorWidth, availableControlWidth);
+        SetResponsiveControlLayout(
+            RefreshOnStartupToggleLane, isWide, wideSelectorWidth, availableControlWidth);
+        SetResponsiveControlLayout(
+            WeatherAlertsToggleLane, isWide, wideSelectorWidth, availableControlWidth);
 
         Grid.SetRow(BackgroundActions, isWide ? 0 : 1);
         Grid.SetColumn(BackgroundActions, isWide ? 1 : 0);
+        SetResponsiveLaneWidth(BackgroundActions, isWide);
         BackgroundActions.Margin = isWide
             ? new Thickness(0)
             : new Thickness(0, 12, 0, 6);
-        BackgroundActions.HorizontalAlignment = isWide
-            ? HorizontalAlignment.Right
-            : HorizontalAlignment.Left;
+        BackgroundActions.HorizontalAlignment = HorizontalAlignment.Right;
 
         ProviderSettingsPanel.Width = isWide ? 760 : double.NaN;
         ProviderSettingsPanel.HorizontalAlignment = isWide
@@ -64,202 +72,45 @@ public sealed partial class SettingsPage : Page
     private static void SetResponsiveControlLayout(
         FrameworkElement control,
         bool isWide,
-        double wideWidth)
+        double wideWidth,
+        double availableWidth,
+        bool useNaturalWidth = false)
     {
         Grid.SetRow(control, isWide ? 0 : 1);
         Grid.SetColumn(control, isWide ? 1 : 0);
-        control.Width = isWide ? wideWidth : double.NaN;
+        control.MaxWidth = Math.Min(wideWidth, availableWidth);
+        control.Width = useNaturalWidth
+            ? double.NaN
+            : control.MaxWidth;
         control.Margin = isWide
             ? new Thickness(0)
             : new Thickness(0, 12, 0, 6);
-        control.HorizontalAlignment = isWide
-            ? HorizontalAlignment.Right
-            : HorizontalAlignment.Stretch;
+        control.HorizontalAlignment = HorizontalAlignment.Right;
+        SetResponsiveLaneWidth(control, isWide);
+    }
+
+    private static void SetResponsiveLaneWidth(FrameworkElement control, bool isWide)
+    {
+        if (control.Parent is Grid grid && grid.ColumnDefinitions.Count > 1)
+        {
+            grid.ColumnDefinitions[1].Width = isWide
+                ? new GridLength(WideControlLaneWidth)
+                : GridLength.Auto;
+        }
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
-        _isLoaded = true;
-        _updatingPreviewControls = true;
-        PreviewModeToggle.IsOn = false;
-        _updatingPreviewControls = false;
-        PreviewControls.IsEnabled = false;
-        _sceneStateService.ClearPreview();
         await UpdateBackgroundStateAsync();
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
-        _isLoaded = false;
         ViewModel.Dispose();
     }
 
-    private void OnDiagnosticsTimerTick(object? sender, object e) =>
-        UpdateAnimationDiagnostics();
-
-    private void UpdateAnimationDiagnostics()
-    {
-        var source = _sceneStateService.IsPreviewing ? "预览覆盖中" : "真实天气";
-        var animation = MainWindow.GetAnimationDiagnosticsText();
-        PreviewDiagnosticsText.Text = $"{source} · {animation}";
-    }
-
-    private void OnPreviewModeToggled(object sender, RoutedEventArgs e)
-    {
-        if (!_isLoaded || _updatingPreviewControls)
-        {
-            return;
-        }
-
-        PreviewControls.IsEnabled = PreviewModeToggle.IsOn;
-        if (!PreviewModeToggle.IsOn)
-        {
-            _sceneStateService.ClearPreview();
-            LoadPreviewControls(_sceneStateService.Live);
-            UpdateAnimationDiagnostics();
-            return;
-        }
-
-        BackgroundModeSelector.SelectedIndex = (int)BackgroundMode.WeatherAnimation;
-        ViewModel.SelectedBackgroundModeIndex = (int)BackgroundMode.WeatherAnimation;
-        ViewModel.SaveBackgroundPreferences();
-        (Application.Current as App)?.MainWindow?.ApplyBackgroundPreferences();
-        ApplyPreviewScene();
-    }
-
-    private void OnRestoreLiveWeatherClick(object sender, RoutedEventArgs e)
-    {
-        _updatingPreviewControls = true;
-        PreviewModeToggle.IsOn = false;
-        _updatingPreviewControls = false;
-        PreviewControls.IsEnabled = false;
-        _sceneStateService.ClearPreview();
-        LoadPreviewControls(_sceneStateService.Live);
-        UpdateAnimationDiagnostics();
-    }
-
-    private void OnPreviewConditionChanged(
-        object sender,
-        SelectionChangedEventArgs e)
-    {
-        if (!_isLoaded || _updatingPreviewControls)
-        {
-            return;
-        }
-
-        _updatingPreviewControls = true;
-        PreviewCloudSlider.Value = PreviewConditionSelector.SelectedIndex switch
-        {
-            0 => 5,
-            1 => 30,
-            2 => 65,
-            3 => 95,
-            4 => 90,
-            5 => 85,
-            6 => 70,
-            _ => 50,
-        };
-        _updatingPreviewControls = false;
-        UpdatePreviewValueLabels();
-        ApplyPreviewScene();
-    }
-
-    private void OnPreviewSliderValueChanged(
-        object sender,
-        RangeBaseValueChangedEventArgs e)
-    {
-        if (!_isLoaded || _updatingPreviewControls)
-        {
-            return;
-        }
-
-        UpdatePreviewValueLabels();
-        ApplyPreviewScene();
-    }
-
-    private void ApplyPreviewScene()
-    {
-        if (!PreviewModeToggle.IsOn)
-        {
-            return;
-        }
-
-        var source = _sceneStateService.Live;
-        var hour = (int)Math.Round(PreviewTimeSlider.Value);
-        var localTime = new DateTimeOffset(
-            source.LocalTime.Year,
-            source.LocalTime.Month,
-            source.LocalTime.Day,
-            hour,
-            0,
-            0,
-            source.LocalTime.Offset);
-        var condition = PreviewConditionSelector.SelectedIndex switch
-        {
-            0 => WeatherCondition.Clear,
-            1 => WeatherCondition.PartlyCloudy,
-            2 => WeatherCondition.Cloudy,
-            3 => WeatherCondition.Overcast,
-            4 => WeatherCondition.Rain,
-            5 => WeatherCondition.Snow,
-            6 => WeatherCondition.Fog,
-            _ => WeatherCondition.PartlyCloudy,
-        };
-        _sceneStateService.SetPreview(source with
-        {
-            Condition = condition,
-            LocalTime = localTime,
-            CloudCover = PreviewCloudSlider.Value / 100,
-            WindSpeedKilometersPerHour = PreviewWindSlider.Value,
-            VisibilityKilometers = PreviewVisibilitySlider.Value,
-        });
-        UpdateAnimationDiagnostics();
-    }
-
-    private void LoadPreviewControls(WeatherSceneInput scene)
-    {
-        _updatingPreviewControls = true;
-        PreviewConditionSelector.SelectedIndex = scene.Condition switch
-        {
-            WeatherCondition.Clear => 0,
-            WeatherCondition.PartlyCloudy => 1,
-            WeatherCondition.Cloudy => 2,
-            WeatherCondition.Overcast => 3,
-            WeatherCondition.Rain or WeatherCondition.Thunderstorm => 4,
-            WeatherCondition.Snow => 5,
-            WeatherCondition.Fog or WeatherCondition.Haze => 6,
-            _ => 1,
-        };
-        PreviewTimeSlider.Value = scene.LocalTime.Hour;
-        PreviewCloudSlider.Value = Math.Round(scene.CloudCover * 100);
-        PreviewWindSlider.Value = Math.Clamp(scene.WindSpeedKilometersPerHour, 0, 60);
-        PreviewVisibilitySlider.Value = Math.Clamp(scene.VisibilityKilometers, 1, 30);
-        _updatingPreviewControls = false;
-        UpdatePreviewValueLabels();
-    }
-
-    private void UpdatePreviewValueLabels()
-    {
-        PreviewTimeValueText.Text = $"{PreviewTimeSlider.Value:00}:00";
-        PreviewCloudValueText.Text = $"{PreviewCloudSlider.Value:0}%";
-        PreviewWindValueText.Text = $"{PreviewWindSlider.Value:0} km/h";
-        PreviewVisibilityValueText.Text = $"{PreviewVisibilitySlider.Value:0} km";
-    }
-
-    private void OnBackgroundPreferenceChanged(
-        object sender,
-        SelectionChangedEventArgs e)
-    {
-        if (!_isLoaded)
-        {
-            return;
-        }
-
-        ViewModel.SelectedBackgroundModeIndex = BackgroundModeSelector.SelectedIndex;
-        ViewModel.SelectedWeatherRenderQualityIndex = RenderQualitySelector.SelectedIndex;
-        ViewModel.SaveBackgroundPreferences();
-        (Application.Current as App)?.MainWindow?.ApplyBackgroundPreferences();
-    }
+    private void OnAboutClick(object sender, RoutedEventArgs e) =>
+        Frame.Navigate(typeof(AboutPage));
 
     private async void OnChooseBackgroundClick(object sender, RoutedEventArgs e)
     {
@@ -295,15 +146,17 @@ public sealed partial class SettingsPage : Page
                 return;
             }
 
-            ViewModel.StatusMessage = "正在处理背景图片…";
+            ViewModel.StatusMessage = T("正在处理背景图片…", "Processing background image…");
             await dialog.SaveAsync();
             await mainWindow.RefreshBackgroundAsync();
             await UpdateBackgroundStateAsync();
-            ViewModel.StatusMessage = "背景图片已更新。";
+            ViewModel.StatusMessage = T("背景图片已更新。", "Background image updated.");
         }
         catch (Exception)
         {
-            ViewModel.StatusMessage = "无法使用所选图片，请尝试其他 JPG、PNG 或 BMP 图片。";
+            ViewModel.StatusMessage = T(
+                "无法使用所选图片，请尝试其他 JPG、PNG 或 BMP 图片。",
+                "The selected image could not be used. Try another JPG, PNG, or BMP image.");
         }
     }
 
@@ -318,11 +171,12 @@ public sealed partial class SettingsPage : Page
             }
 
             await UpdateBackgroundStateAsync();
-            ViewModel.StatusMessage = "已恢复默认背景。";
+            ViewModel.StatusMessage = T("已恢复默认背景。", "Default background restored.");
         }
         catch (Exception)
         {
-            ViewModel.StatusMessage = "暂时无法恢复默认背景。";
+            ViewModel.StatusMessage = T("暂时无法恢复默认背景。",
+                "The default background could not be restored.");
         }
     }
 
@@ -331,8 +185,8 @@ public sealed partial class SettingsPage : Page
         var customBackground = await AppBackgroundStorage.GetCustomBackgroundFileAsync();
         var hasCustomBackground = customBackground is not null;
         BackgroundStatusText.Text = hasCustomBackground
-            ? "正在使用自定义背景图片。"
-            : "正在使用应用默认背景。";
+            ? T("正在使用自定义背景图片。", "Using a custom background image.")
+            : T("正在使用应用默认背景。", "Using the default app background.");
         ResetBackgroundButton.Visibility = hasCustomBackground
             ? Visibility.Visible
             : Visibility.Collapsed;
@@ -349,8 +203,8 @@ public sealed partial class SettingsPage : Page
             else
             {
                 var assetPath = WeatherBackgroundSelector.GetAssetPath(
-                    _sceneStateService.Current.Condition,
-                    WeatherPresentation.IsDaytime(_sceneStateService.Current.LocalTime));
+                    _backgroundStateService.Current.Condition,
+                    WeatherPresentation.IsDaytime(_backgroundStateService.Current.LocalTime));
                 BackgroundPreviewImage.Source = new BitmapImage(
                     new Uri($"ms-appx:///{assetPath}"));
             }
@@ -360,4 +214,7 @@ public sealed partial class SettingsPage : Page
             BackgroundPreviewImage.Source = null;
         }
     }
+
+    private string T(string simplifiedChinese, string english) =>
+        _languageService.Localize(simplifiedChinese, english);
 }

@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using ClearSky.Weather.Core.Models;
 using ClearSky.Weather.Core.Providers;
+using ClearSky.Weather.Core.Localization;
 using ClearSky.Weather.Infrastructure.Providers;
 using Microsoft.Windows.AppNotifications;
 using Microsoft.Windows.AppNotifications.Builder;
@@ -9,7 +10,8 @@ namespace ClearSky.Weather.Services;
 
 public sealed class WindowsWeatherAlertNotificationService(
     IWeatherProviderSettingsService settingsService,
-    IWeatherAlertNotificationStore notificationStore) : IWeatherAlertNotificationService
+    IWeatherAlertNotificationStore notificationStore,
+    IAppLanguageService languageService) : IWeatherAlertNotificationService
 {
     public string AvailabilityMessage
     {
@@ -20,26 +22,33 @@ public sealed class WindowsWeatherAlertNotificationService(
                 var manager = AppNotificationManager.Default;
                 if (!AppNotificationManager.IsSupported())
                 {
-                    return "此设备暂不支持天气预警通知。";
+                    return T("此设备暂不支持天气预警通知。",
+                        "This device does not support weather alert notifications.");
                 }
 
                 return manager.Setting switch
                 {
                     AppNotificationSetting.Enabled => string.Empty,
                     AppNotificationSetting.DisabledForApplication =>
-                        "Windows 已关闭此应用的通知，请在系统设置中开启。",
+                        T("Windows 已关闭此应用的通知，请在系统设置中开启。",
+                            "Notifications for this app are disabled in Windows Settings."),
                     AppNotificationSetting.DisabledForUser =>
-                        "Windows 当前已关闭通知，请在系统设置中开启。",
+                        T("Windows 当前已关闭通知，请在系统设置中开启。",
+                            "Notifications are disabled in Windows Settings."),
                     AppNotificationSetting.DisabledByGroupPolicy =>
-                        "通知已由设备管理设置关闭。",
+                        T("通知已由设备管理设置关闭。",
+                            "Notifications are disabled by device management."),
                     AppNotificationSetting.DisabledByManifest =>
-                        "当前安装版本无法发送通知。",
-                    _ => "此设备暂不支持天气预警通知。",
+                        T("当前安装版本无法发送通知。",
+                            "This installation cannot send notifications."),
+                    _ => T("此设备暂不支持天气预警通知。",
+                        "This device does not support weather alert notifications."),
                 };
             }
             catch (COMException)
             {
-                return "此设备暂不支持天气预警通知。";
+                return T("此设备暂不支持天气预警通知。",
+                    "This device does not support weather alert notifications.");
             }
         }
     }
@@ -94,15 +103,15 @@ public sealed class WindowsWeatherAlertNotificationService(
         }
     }
 
-    private static string BuildSummary(WeatherAlert alert)
+    private string BuildSummary(WeatherAlert alert)
     {
         var severity = alert.Severity switch
         {
-            WeatherAlertSeverity.Minor => "一般预警",
-            WeatherAlertSeverity.Moderate => "较重预警",
-            WeatherAlertSeverity.Severe => "严重预警",
-            WeatherAlertSeverity.Extreme => "特别严重预警",
-            _ => "天气预警",
+            WeatherAlertSeverity.Minor => T("一般预警", "Minor alert"),
+            WeatherAlertSeverity.Moderate => T("较重预警", "Moderate alert"),
+            WeatherAlertSeverity.Severe => T("严重预警", "Severe alert"),
+            WeatherAlertSeverity.Extreme => T("特别严重预警", "Extreme alert"),
+            _ => T("天气预警", "Weather alert"),
         };
         return string.IsNullOrWhiteSpace(alert.SenderName)
             ? $"{severity} · {alert.EventName}"
@@ -111,4 +120,7 @@ public sealed class WindowsWeatherAlertNotificationService(
 
     private static string Truncate(string value, int maximumLength) =>
         value.Length <= maximumLength ? value : $"{value[..(maximumLength - 1)]}…";
+
+    private string T(string simplifiedChinese, string english) =>
+        languageService.Localize(simplifiedChinese, english);
 }

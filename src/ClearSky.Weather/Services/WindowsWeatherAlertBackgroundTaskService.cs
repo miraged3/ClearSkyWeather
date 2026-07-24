@@ -1,8 +1,10 @@
 using Windows.ApplicationModel.Background;
+using ClearSky.Weather.Core.Localization;
 
 namespace ClearSky.Weather.Services;
 
-public sealed class WindowsWeatherAlertBackgroundTaskService : IWeatherAlertBackgroundTaskService
+public sealed class WindowsWeatherAlertBackgroundTaskService(IAppLanguageService languageService)
+    : IWeatherAlertBackgroundTaskService
 {
     public async Task<string> SynchronizeAsync(
         bool enabled,
@@ -38,7 +40,8 @@ public sealed class WindowsWeatherAlertBackgroundTaskService : IWeatherAlertBack
             if (access is BackgroundAccessStatus.DeniedBySystemPolicy or
                 BackgroundAccessStatus.DeniedByUser)
             {
-                return "设置已保存，但 Windows 当前不允许在后台检查预警。";
+                return T("设置已保存，但 Windows 当前不允许在后台检查预警。",
+                    "Settings were saved, but Windows does not currently allow background alert checks.");
             }
 
             var builder = new Microsoft.Windows.ApplicationModel.Background.BackgroundTaskBuilder
@@ -53,11 +56,16 @@ public sealed class WindowsWeatherAlertBackgroundTaskService : IWeatherAlertBack
         }
         catch (UnauthorizedAccessException)
         {
-            return "设置已保存，但 Windows 当前不允许在后台检查预警。";
+            return T("设置已保存，但 Windows 当前不允许在后台检查预警。",
+                "Settings were saved, but Windows does not currently allow background alert checks.");
         }
         catch (Exception)
         {
-            return "设置已保存，但后台预警检查暂时无法启用。";
+            return T("设置已保存，但后台预警检查暂时无法启用。",
+                "Settings were saved, but background alert checks could not be enabled.");
         }
     }
+
+    private string T(string simplifiedChinese, string english) =>
+        languageService.Localize(simplifiedChinese, english);
 }

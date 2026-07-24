@@ -1,11 +1,13 @@
 using System.Runtime.InteropServices;
 using ClearSky.Weather.Core.Models;
 using ClearSky.Weather.Core.Providers;
+using ClearSky.Weather.Core.Localization;
 using Windows.Devices.Geolocation;
 
 namespace ClearSky.Weather.Services;
 
-public sealed class WindowsDeviceLocationService : IDeviceLocationService
+public sealed class WindowsDeviceLocationService(IAppLanguageService languageService)
+    : IDeviceLocationService
 {
     public async Task<DeviceLocationResult> GetCurrentLocationAsync(
         CancellationToken cancellationToken = default)
@@ -35,7 +37,7 @@ public sealed class WindowsDeviceLocationService : IDeviceLocationService
             cancellationToken.ThrowIfCancellationRequested();
             var coordinates = position.Coordinate.Point.Position;
             var location = new WeatherLocation(
-                "当前位置",
+                languageService.Localize("当前位置", "Current location"),
                 Math.Round(coordinates.Latitude, 4),
                 Math.Round(coordinates.Longitude, 4),
                 TimeZoneInfo.Local.Id,

@@ -1,8 +1,9 @@
 using System.Net;
 using ClearSky.Weather.Core.Providers;
+using ClearSky.Weather.Infrastructure.Geocoding;
 using ClearSky.Weather.Infrastructure.Persistence;
 using ClearSky.Weather.Infrastructure.Providers;
-using ClearSky.Weather.Infrastructure.Providers.Mock;
+using ClearSky.Weather.Infrastructure.Providers.OpenMeteo;
 using ClearSky.Weather.Infrastructure.Providers.QWeather;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -28,7 +29,23 @@ public static class DependencyInjection
         services.AddSingleton<IWeatherAlertNotificationStore>(serviceProvider =>
             serviceProvider.GetRequiredService<WeatherDatabase>());
         services.AddSingleton(TimeProvider.System);
-        services.AddSingleton<IWeatherProvider, MockWeatherProvider>();
+        services.Configure<BigDataCloudOptions>(
+            configuration.GetSection(BigDataCloudOptions.SectionName));
+        services.AddHttpClient(BigDataCloudReverseGeocodingService.HttpClientName)
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate,
+            });
+        services.AddSingleton<IReverseGeocodingService, BigDataCloudReverseGeocodingService>();
+        services.Configure<OpenMeteoOptions>(configuration.GetSection(OpenMeteoOptions.SectionName));
+        services.AddHttpClient(OpenMeteoProvider.HttpClientName)
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate,
+            });
+        services.AddSingleton<OpenMeteoProvider>();
+        services.AddSingleton<IWeatherProvider>(serviceProvider =>
+            serviceProvider.GetRequiredService<OpenMeteoProvider>());
         services.Configure<QWeatherOptions>(configuration.GetSection(QWeatherOptions.SectionName));
         services.AddSingleton<IWeatherProviderSettingsService, ConfigurationWeatherProviderSettingsService>();
         services.AddHttpClient(QWeatherProvider.HttpClientName)

@@ -44,14 +44,31 @@ public sealed class WeatherAlertMonitorTests
         Assert.AreEqual(Now.AddMinutes(10), store.ExpiresAt);
     }
 
+    [TestMethod]
+    public async Task EnabledNotificationsWithoutDefaultLocationDoNotContactProvider()
+    {
+        var provider = new StubProvider(CreateAlerts());
+        var monitor = CreateMonitor(
+            provider,
+            notificationsEnabled: true,
+            new StubAlertsStore(),
+            new StubLocationStore(null));
+
+        var result = await monitor.CheckDefaultLocationAsync();
+
+        Assert.IsNull(result);
+        Assert.IsNull(provider.LastQuery);
+    }
+
     private static WeatherAlertMonitor CreateMonitor(
         StubProvider provider,
         bool notificationsEnabled,
-        StubAlertsStore store) =>
+        StubAlertsStore store,
+        StubLocationStore? locationStore = null) =>
         new(
             new StubRegistry(provider),
             new StubSettingsService(CreateSettings(notificationsEnabled)),
-            new StubLocationStore(),
+            locationStore ?? new StubLocationStore(Shanghai),
             store,
             new StubTimeProvider(Now));
 
@@ -132,14 +149,15 @@ public sealed class WeatherAlertMonitorTests
         public void Save(WeatherProviderSettings newSettings) => settings = newSettings;
     }
 
-    private sealed class StubLocationStore : IWeatherLocationStore
+    private sealed class StubLocationStore(WeatherLocation? defaultLocation) : IWeatherLocationStore
     {
         public Task<WeatherLocation?> GetDefaultAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult<WeatherLocation?>(Shanghai);
+            Task.FromResult(defaultLocation);
 
         public Task<IReadOnlyList<WeatherLocation>> GetSavedAsync(
             CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<WeatherLocation>>([Shanghai]);
+            Task.FromResult<IReadOnlyList<WeatherLocation>>(
+                defaultLocation is null ? [] : [defaultLocation]);
 
         public Task SaveAndSetDefaultAsync(
             WeatherLocation location,

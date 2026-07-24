@@ -1,4 +1,5 @@
 using ClearSky.Weather.Core.Models;
+using ClearSky.Weather.Core.Localization;
 
 namespace ClearSky.Weather.Services;
 
@@ -15,26 +16,12 @@ public enum DailyForecastViewMode
     Chart,
 }
 
-public enum BackgroundMode
-{
-    Wallpaper,
-    WeatherAnimation,
-}
-
-public enum WeatherRenderQuality
-{
-    Auto,
-    Low,
-    High,
-}
-
 public sealed record AppPreferences(
     TemperatureUnit TemperatureUnit = TemperatureUnit.Celsius,
     AppThemePreference Theme = AppThemePreference.System,
     bool RefreshOnStartup = true,
     DailyForecastViewMode DailyForecastView = DailyForecastViewMode.List,
-    BackgroundMode BackgroundMode = BackgroundMode.Wallpaper,
-    WeatherRenderQuality WeatherRenderQuality = WeatherRenderQuality.Auto);
+    AppLanguagePreference Language = AppLanguagePreference.System);
 
 public interface IAppPreferencesService
 {

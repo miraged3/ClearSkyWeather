@@ -1,5 +1,7 @@
 using ClearSky.Weather.Core.Models;
+using ClearSky.Weather.Core.Localization;
 using ClearSky.Weather.ViewModels;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -234,7 +236,8 @@ public sealed partial class ShellPage : Page
 
     public void NavigateToWeatherAlert(WeatherAlertDetails details)
     {
-        var item = new WeatherAlertItem(details.Alert, details.Attributions);
+        var language = App.Services.GetRequiredService<IAppLanguageService>().WeatherApiLanguage;
+        var item = new WeatherAlertItem(details.Alert, details.Attributions, language);
         if (!_isReady)
         {
             _pendingWeatherAlert = item;
@@ -274,7 +277,8 @@ public sealed partial class ShellPage : Page
 
     private void OnContentFrameNavigated(object sender, NavigationEventArgs e)
     {
-        RootNavigation.SelectedItem = e.SourcePageType == typeof(SettingsPage)
+        RootNavigation.SelectedItem = e.SourcePageType == typeof(SettingsPage) ||
+            e.SourcePageType == typeof(AboutPage)
             ? RootNavigation.SettingsItem
             : e.SourcePageType == typeof(CitiesPage)
                 ? RootNavigation.MenuItems[1]

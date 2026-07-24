@@ -1,5 +1,7 @@
 using ClearSky.Weather.Core.Models;
 using ClearSky.Weather.Core.Providers;
+using ClearSky.Weather.Core.Localization;
+using ClearSky.Weather.Services;
 using ClearSky.Weather.ViewModels;
 
 namespace ClearSky.Weather.Tests;
@@ -15,17 +17,16 @@ public sealed class CitiesViewModelTests
         var locationStore = new StubLocationStore();
         var resolvedLocation = location with
         {
-            DisplayName = "浦东新区",
-            TimeZoneId = "Asia/Shanghai",
+            DisplayName = "上海市, 浦东新区",
         };
         var viewModel = new CitiesViewModel(
-            new StubWeatherFacade([
-                new LocationSearchResult(
-                    resolvedLocation, "浦东新区", "中国", "qweather"),
-            ]),
+            new StubWeatherFacade(),
             locationStore,
             new StubDeviceLocationService(
-                new DeviceLocationResult(DeviceLocationStatus.Success, location)));
+                new DeviceLocationResult(DeviceLocationStatus.Success, location)),
+            new StubReverseGeocodingService(
+                new ReverseGeocodingResult("上海市", "浦东新区")),
+            new StubLanguageService());
         var changed = false;
         viewModel.CurrentLocationChanged += (_, _) => changed = true;
 
@@ -50,7 +51,9 @@ public sealed class CitiesViewModelTests
             new StubWeatherFacade(),
             locationStore,
             new StubDeviceLocationService(
-                new DeviceLocationResult(DeviceLocationStatus.AccessDenied)));
+                new DeviceLocationResult(DeviceLocationStatus.AccessDenied)),
+            new StubReverseGeocodingService(),
+            new StubLanguageService());
 
         await viewModel.LoadAsync();
         await viewModel.UseCurrentLocationCommand.ExecuteAsync(null);
@@ -69,7 +72,9 @@ public sealed class CitiesViewModelTests
             new StubWeatherFacade(),
             new StubLocationStore(location),
             new StubDeviceLocationService(
-                new DeviceLocationResult(DeviceLocationStatus.Success, location)));
+                new DeviceLocationResult(DeviceLocationStatus.Success, location)),
+            new StubReverseGeocodingService(),
+            new StubLanguageService());
 
         await viewModel.LoadAsync();
 
@@ -78,11 +83,88 @@ public sealed class CitiesViewModelTests
         StringAssert.Contains(viewModel.CurrentLocationDescription, "正在跟随设备位置");
     }
 
+    [TestMethod]
+    public async Task LoadingCitiesForceRefreshesWeatherUsingThePreferredUnit()
+    {
+        var location = new WeatherLocation("上海", 31.23, 121.47, "Asia/Shanghai");
+        var now = new DateTimeOffset(2026, 7, 24, 8, 0, 0, TimeSpan.Zero);
+        var weatherFacade = new StubWeatherFacade(
+            weatherResultFactory: query => new WeatherResult(
+                new WeatherSnapshot(
+                    "stub",
+                    query.Location,
+                    now,
+                    new CurrentWeather(
+                        now, 20, 20, 60, WeatherCondition.Clear, "晴"),
+                    [],
+                    []),
+                false,
+                false));
+        var viewModel = new CitiesViewModel(
+            weatherFacade,
+            new StubLocationStore(location),
+            new StubDeviceLocationService(
+                new DeviceLocationResult(DeviceLocationStatus.Unavailable)),
+            new StubReverseGeocodingService(),
+            new StubLanguageService(),
+            new StubPreferencesService(
+                new AppPreferences(TemperatureUnit.Fahrenheit)));
+
+        await viewModel.LoadAsync();
+
+        Assert.AreEqual("晴 · 68°F", viewModel.SavedLocations[0].WeatherText);
+        Assert.IsNotNull(weatherFacade.LastWeatherQuery);
+        Assert.IsTrue(weatherFacade.LastWeatherQuery.ForceRefresh);
+    }
+
+    [TestMethod]
+    public async Task RemovingOnlyCurrentCityNotifiesThatTheDefaultLocationChanged()
+    {
+        var location = new WeatherLocation("杭州", 30.27, 120.15, "Asia/Shanghai");
+        var locationStore = new StubLocationStore(location);
+        var viewModel = new CitiesViewModel(
+            new StubWeatherFacade(),
+            locationStore,
+            new StubDeviceLocationService(
+                new DeviceLocationResult(DeviceLocationStatus.Unavailable)),
+            new StubReverseGeocodingService(),
+            new StubLanguageService());
+        var changed = false;
+        viewModel.CurrentLocationChanged += (_, _) => changed = true;
+
+        await viewModel.LoadAsync();
+        await viewModel.RemoveSavedLocationCommand.ExecuteAsync(viewModel.SavedLocations[0]);
+
+        Assert.IsNull(locationStore.DefaultLocation);
+        Assert.IsTrue(changed);
+        Assert.IsEmpty(viewModel.SavedLocations);
+    }
+
     private sealed class StubDeviceLocationService(DeviceLocationResult result)
         : IDeviceLocationService
     {
         public Task<DeviceLocationResult> GetCurrentLocationAsync(
             CancellationToken cancellationToken = default) => Task.FromResult(result);
+    }
+
+    private sealed class StubReverseGeocodingService(
+        ReverseGeocodingResult? result = null) : IReverseGeocodingService
+    {
+        public Task<ReverseGeocodingResult?> ReverseGeocodeAsync(
+            double latitude,
+            double longitude,
+            string language,
+            CancellationToken cancellationToken = default) => Task.FromResult(result);
+    }
+
+    private sealed class StubLanguageService : IAppLanguageService
+    {
+        public AppLanguagePreference Preference => AppLanguagePreference.SimplifiedChinese;
+        public string EffectiveLanguageTag => "zh-CN";
+        public string WeatherApiLanguage => "zh";
+        public string ReverseGeocodingLanguage => "zh-Hans";
+        public string Localize(string simplifiedChinese, string english) => simplifiedChinese;
+        public void Apply(AppLanguagePreference preference) { }
     }
 
     private sealed class StubLocationStore : IWeatherLocationStore
@@ -141,8 +223,11 @@ public sealed class CitiesViewModelTests
     }
 
     private sealed class StubWeatherFacade(
-        IReadOnlyList<LocationSearchResult>? searchResults = null) : IWeatherFacade
+        IReadOnlyList<LocationSearchResult>? searchResults = null,
+        Func<WeatherQuery, WeatherResult>? weatherResultFactory = null) : IWeatherFacade
     {
+        public WeatherQuery? LastWeatherQuery { get; private set; }
+
         public Task<WeatherCacheEntry?> GetCachedWeatherAsync(
             WeatherQuery query,
             CancellationToken cancellationToken) =>
@@ -150,12 +235,27 @@ public sealed class CitiesViewModelTests
 
         public Task<WeatherResult> GetWeatherAsync(
             WeatherQuery query,
-            CancellationToken cancellationToken) => throw new NotSupportedException();
+            CancellationToken cancellationToken)
+        {
+            LastWeatherQuery = query;
+            return weatherResultFactory is null
+                ? throw new NotSupportedException()
+                : Task.FromResult(weatherResultFactory(query));
+        }
 
         public Task<IReadOnlyList<LocationSearchResult>> SearchLocationsAsync(
             string keyword,
             string language,
             CancellationToken cancellationToken) =>
             Task.FromResult(searchResults ?? []);
+    }
+
+    private sealed class StubPreferencesService(AppPreferences preferences)
+        : IAppPreferencesService
+    {
+        public AppPreferences Load() => preferences;
+
+        public void Save(AppPreferences updatedPreferences) =>
+            preferences = updatedPreferences;
     }
 }

@@ -8,8 +8,11 @@ public static class WeatherPresentation
     private const string MeteoconsRoot = "ms-appx:///Assets/Meteocons/";
     private const string MeteoconsLottieRoot = MeteoconsRoot + "Lottie/";
 
-    private static readonly string[] WeekdayNames =
+    private static readonly string[] ChineseWeekdayNames =
         ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+
+    private static readonly string[] EnglishWeekdayNames =
+        ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
     public static Uri GetIconSource(WeatherCondition condition, bool isDaytime) => new(
         MeteoconsRoot + GetIconFileName(condition, isDaytime, ".svg"), UriKind.Absolute);
@@ -44,13 +47,20 @@ public static class WeatherPresentation
 
     public static bool IsDaytime(DateTimeOffset time) => time.Hour is >= 6 and < 18;
 
-    public static string GetDayLabel(DateOnly date, DateOnly today) => (date.DayNumber - today.DayNumber) switch
+    public static string GetDayLabel(
+        DateOnly date,
+        DateOnly today,
+        string language = "zh")
     {
-        0 => "今天",
-        1 => "明天",
-        2 => "后天",
-        _ => WeekdayNames[(int)date.DayOfWeek],
-    };
+        var isChinese = string.Equals(language, "zh", StringComparison.OrdinalIgnoreCase);
+        return (date.DayNumber - today.DayNumber) switch
+        {
+            0 => isChinese ? "今天" : "Today",
+            1 => isChinese ? "明天" : "Tomorrow",
+            2 => isChinese ? "后天" : "Day after tomorrow",
+            _ => (isChinese ? ChineseWeekdayNames : EnglishWeekdayNames)[(int)date.DayOfWeek],
+        };
+    }
 
     public static string GetHourLabel(DateTimeOffset forecastTime) =>
         forecastTime.ToString("HH:mm", CultureInfo.InvariantCulture);

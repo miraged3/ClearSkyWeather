@@ -58,16 +58,18 @@ public partial class AlertDetailViewModel : ObservableObject
     {
         var alert = item.Alert;
         Headline = alert.Headline;
-        SeverityAndType = $"{HomeViewModel.GetAlertSeverityText(alert.Severity)} · {alert.EventName}";
+        SeverityAndType = $"{HomeViewModel.GetAlertSeverityText(alert.Severity, item.Language)} · {alert.EventName}";
         AlertAccentBrush = item.ForegroundBrush;
-        Sender = string.IsNullOrWhiteSpace(alert.SenderName) ? "官方预警信息" : alert.SenderName;
+        Sender = string.IsNullOrWhiteSpace(alert.SenderName)
+            ? T(item, "官方预警信息", "Official alert information")
+            : alert.SenderName;
         IssuedAt = $"{alert.IssuedAt:yyyy-MM-dd HH:mm}";
-        Validity = BuildValidityText(alert);
+        Validity = BuildValidityText(alert, item.Language);
         ValidityVisibility = string.IsNullOrWhiteSpace(Validity)
             ? Visibility.Collapsed
             : Visibility.Visible;
         UpdateNotice = string.Equals(alert.MessageType, "update", StringComparison.OrdinalIgnoreCase)
-            ? "此预警为更新信息。"
+            ? T(item, "此预警为更新信息。", "This alert is an update.")
             : string.Empty;
         UpdateNoticeVisibility = string.IsNullOrWhiteSpace(UpdateNotice)
             ? Visibility.Collapsed
@@ -88,20 +90,35 @@ public partial class AlertDetailViewModel : ObservableObject
             var attribution = item.Attributions[index];
             var isLink = Uri.TryCreate(attribution, UriKind.Absolute, out var attributionUri);
             Attributions.Add(new WeatherAlertAttributionItem(
-                isLink ? $"查看预警数据来源{(index == 0 ? string.Empty : $" {index + 1}")}" : attribution,
+                isLink
+                    ? T(item,
+                        $"查看预警数据来源{(index == 0 ? string.Empty : $" {index + 1}")}",
+                        $"View alert data source{(index == 0 ? string.Empty : $" {index + 1}")}")
+                    : attribution,
                 isLink ? attributionUri : null));
         }
     }
 
-    private static string BuildValidityText(WeatherAlert alert)
+    private static string BuildValidityText(WeatherAlert alert, string language)
     {
         var startsAt = alert.OnsetAt ?? alert.EffectiveAt;
         return (startsAt, alert.ExpiresAt) switch
         {
-            (not null, not null) => $"{startsAt:MM-dd HH:mm} 至 {alert.ExpiresAt:MM-dd HH:mm}",
-            (not null, null) => $"{startsAt:MM-dd HH:mm} 起生效",
-            (null, not null) => $"至 {alert.ExpiresAt:MM-dd HH:mm}",
+            (not null, not null) => language == "zh"
+                ? $"{startsAt:MM-dd HH:mm} 至 {alert.ExpiresAt:MM-dd HH:mm}"
+                : $"{startsAt:MMM dd HH:mm} to {alert.ExpiresAt:MMM dd HH:mm}",
+            (not null, null) => language == "zh"
+                ? $"{startsAt:MM-dd HH:mm} 起生效"
+                : $"Effective from {startsAt:MMM dd HH:mm}",
+            (null, not null) => language == "zh"
+                ? $"至 {alert.ExpiresAt:MM-dd HH:mm}"
+                : $"Until {alert.ExpiresAt:MMM dd HH:mm}",
             _ => string.Empty,
         };
     }
+
+    private static string T(
+        WeatherAlertItem item,
+        string simplifiedChinese,
+        string english) => item.Language == "zh" ? simplifiedChinese : english;
 }
