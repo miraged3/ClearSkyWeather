@@ -62,6 +62,7 @@ jobs:
             --no-restore `
             -p:Platform=${{ matrix.platform }} `
             -p:GenerateAppxPackageOnBuild=true `
+            -p:GenerateTestArtifacts=true `
             -p:AppxBundle=Never `
             -p:AppxPackageSigningEnabled=false `
             -p:GenerateTemporaryStoreCertificate=false `
@@ -80,6 +81,7 @@ jobs:
             Select-Object -First 1
 
           if ($null -eq $testPackage -or $null -eq $storeUpload) {
+            Get-ChildItem -LiteralPath $packageDirectory -Recurse | Select-Object FullName
             throw 'Expected MSIX package outputs were not created.'
           }
 
