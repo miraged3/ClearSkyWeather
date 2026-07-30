@@ -74,25 +74,36 @@ jobs:
         shell: pwsh
         run: |
           $workspace = "${{ github.workspace }}"
+          $packageDirectory = Join-Path $workspace "BundleArtifacts\${{ matrix.platform }}"
           $releaseDirectory = Join-Path $workspace "ReleaseAssets\${{ matrix.platform }}"
-          $testPackage = Get-ChildItem -LiteralPath $workspace -Recurse -Directory |
-            Where-Object Name -Like '*_Test' |
+          $testPackage = Get-ChildItem -LiteralPath $packageDirectory -Directory -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -like '*_Test' } |
             Select-Object -First 1
-          $storeUpload = Get-ChildItem -LiteralPath $workspace -Recurse -File -Filter '*.msixupload' |
+          if ($null -eq $testPackage) {
+            $testPackage = Get-ChildItem -LiteralPath $workspace -Recurse -Directory |
+              Where-Object { $_.Name -like '*_Test' } |
+              Select-Object -First 1
+          }
+          $appPackage = if ($null -eq $testPackage) {
+            $null
+          } else {
+            Get-ChildItem -LiteralPath $testPackage.FullName -File -Filter '*.msix' |
             Select-Object -First 1
+          }
 
-          if ($null -eq $testPackage -or $null -eq $storeUpload) {
-            Get-ChildItem -LiteralPath $workspace -Recurse -File -Include '*.msix', '*.msixupload' |
+          if ($null -eq $testPackage -or $null -eq $appPackage) {
+            Write-Host "MSIX package output directory: $packageDirectory"
+            Get-ChildItem -LiteralPath $packageDirectory -Recurse -Force -ErrorAction SilentlyContinue |
               Select-Object FullName
-            throw 'Expected MSIX package outputs were not created.'
+            throw 'Expected MSIX installer outputs were not created.'
           }
 
           $releasePrefix = "ClearSky-Weather-${{ matrix.platform }}"
           New-Item -ItemType Directory -Path $releaseDirectory -Force | Out-Null
           Compress-Archive -Path (Join-Path $testPackage.FullName '*') `
             -DestinationPath (Join-Path $releaseDirectory "$releasePrefix-sideload.zip")
-          Copy-Item -LiteralPath $storeUpload.FullName `
-            -Destination (Join-Path $releaseDirectory "$releasePrefix.msixupload")
+          Copy-Item -LiteralPath $appPackage.FullName `
+            -Destination (Join-Path $releaseDirectory "$releasePrefix.msix")
 
       - name: Upload MSIX package
         uses: actions/upload-artifact@v4
@@ -126,5 +137,5 @@ jobs:
           generate_release_notes: true
           prerelease: ${{ contains(github.ref_name, '-') }}
           files: |
-            release-assets/**/ClearSky-Weather-*.msixupload
+            release-assets/**/ClearSky-Weather-*.msix
             release-assets/**/ClearSky-Weather-*-sideload.zip
