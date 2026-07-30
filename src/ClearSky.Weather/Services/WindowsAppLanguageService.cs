@@ -1,5 +1,5 @@
 using ClearSky.Weather.Core.Localization;
-using Windows.Globalization;
+using Microsoft.Windows.Globalization;
 using Windows.System.UserProfile;
 
 namespace ClearSky.Weather.Services;
