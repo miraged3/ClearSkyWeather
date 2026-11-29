@@ -8,7 +8,7 @@
     Name="9935649B.23210A7BF7983"
     Publisher="CN=F30CA3C4-5360-4D9D-9C9E-E004B5657B36"
     Version="__VERSION__"
-    ProcessorArchitecture="x64" />
+    ProcessorArchitecture="__ARCH__" />
   <Properties>
     <DisplayName>ClearSky Weather</DisplayName>
     <PublisherDisplayName>米来吉</PublisherDisplayName>
