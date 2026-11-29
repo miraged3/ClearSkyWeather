@@ -30,6 +30,7 @@ import {
   getTemperatureColor,
   getWeatherIconPath,
   isDaytimeHour,
+  parseTimeMinutes,
 } from "../utils/formatters";
 import { getAqiMeta, t } from "../i18n/strings";
 import { WeatherLottieIcon } from "./WeatherLottieIcon";
@@ -631,112 +632,185 @@ export function HomePage({
         const todaySunset = daily[0]?.sunset;
         if (!todaySunrise || !todaySunset || !current) return null;
 
+        const riseMin = parseTimeMinutes(todaySunrise);
+        const setMin = parseTimeMinutes(todaySunset);
+        const obsMin = parseTimeMinutes(current.observedAt);
         const solar = computeSolarState(
           current.observedAt,
           todaySunrise,
           todaySunset,
         );
-        const p = solar?.progress ?? 0.5;
-        const omt = 1 - p;
-        const sunX = omt * omt * 24 + 2 * omt * p * 180 + p * p * 336;
-        const sunY = omt * omt * 74 + 2 * omt * p * -38 + p * p * 74;
+        if (riseMin === null || setMin === null || obsMin === null || !solar) {
+          return null;
+        }
+
+        const svgW = 800;
+        const horizonY = 60;
+        const midMin = (riseMin + setMin) / 2;
+        const halfDay = Math.max(1, (setMin - riseMin) / 2);
+        const horizonCos = Math.cos((halfDay / 1440) * Math.PI * 2);
+        const maxAbove = Math.max(0.05, 1 - horizonCos);
+        const maxBelow = Math.max(0.05, 1 + horizonCos);
+
+        const getSolarY = (minute: number) => {
+          const raw =
+            Math.cos(((minute - midMin) / 1440) * Math.PI * 2) - horizonCos;
+          return raw >= 0
+            ? horizonY - (raw / maxAbove) * 44
+            : horizonY + (-raw / maxBelow) * 34;
+        };
+
+        const steps = 96;
+        const wavePts: string[] = [];
+        for (let i = 0; i <= steps; i++) {
+          const m = (i / steps) * 1440;
+          const x = (i / steps) * svgW;
+          const y = getSolarY(m);
+          wavePts.push(`${i === 0 ? "M" : "L"} ${x.toFixed(1)} ${y.toFixed(1)}`);
+        }
+        const wavePath = wavePts.join(" ");
+        const areaPath = `${wavePath} L ${svgW} ${horizonY} L 0 ${horizonY} Z`;
+
+        const obsPctX = (obsMin / 1440) * 100;
+        const obsPctY = (getSolarY(obsMin) / 110) * 100;
+        const risePctX = (riseMin / 1440) * 100;
+        const setPctX = (setMin / 1440) * 100;
+        const horizonPctY = (horizonY / 110) * 100;
+
+        const nextEventLabel = solar.isDaytime
+          ? t(
+              isZh,
+              `距日落 ${formatDaylightDuration(Math.max(0, setMin - obsMin), isZh)}`,
+              `Sunset in ${formatDaylightDuration(Math.max(0, setMin - obsMin), isZh)}`,
+            )
+          : (() => {
+              const minsToRise =
+                obsMin < riseMin ? riseMin - obsMin : 1440 - obsMin + riseMin;
+              return t(
+                isZh,
+                `距日出 ${formatDaylightDuration(minsToRise, isZh)}`,
+                `Sunrise in ${formatDaylightDuration(minsToRise, isZh)}`,
+              );
+            })();
 
         return (
           <>
             <section className="my-6 space-y-3">
-              <div className="flex items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-xs font-semibold tracking-wider uppercase opacity-75">
                   <Sunrise className="h-3.5 w-3.5" />
                   <span>{t(isZh, "日出与日落", "Sunrise & Sunset")}</span>
                 </div>
-                {solar && (
-                  <span className="text-xs opacity-70">
+                <div className="flex items-center gap-3 text-xs opacity-70">
+                  <span>{nextEventLabel}</span>
+                  <span>·</span>
+                  <span>
                     {t(isZh, "白昼 ", "Daylight ")}
                     {formatDaylightDuration(solar.daylightMinutes, isZh)}
                   </span>
-                )}
+                </div>
               </div>
 
               <div className="rounded-xl border border-current/12 bg-black/15 px-4 pt-3 pb-3.5 backdrop-blur-sm">
-                <svg
-                  viewBox="0 0 360 92"
-                  className="h-24 w-full overflow-visible"
-                  aria-hidden="true"
-                >
-                  <defs>
-                    <linearGradient id="solarFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="rgba(251, 191, 36, 0.28)" />
-                      <stop offset="100%" stopColor="rgba(251, 191, 36, 0)" />
-                    </linearGradient>
-                  </defs>
+                <div className="relative h-28 w-full">
+                  <svg
+                    viewBox="0 0 800 110"
+                    preserveAspectRatio="none"
+                    className="h-full w-full overflow-visible"
+                    aria-hidden="true"
+                  >
+                    <defs>
+                      <linearGradient id="solarDayFill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="rgba(251, 191, 36, 0.34)" />
+                        <stop offset="100%" stopColor="rgba(251, 191, 36, 0.02)" />
+                      </linearGradient>
+                      <clipPath id="solarAboveHorizon">
+                        <rect x="0" y="0" width="800" height={horizonY} />
+                      </clipPath>
+                      <clipPath id="solarBelowHorizon">
+                        <rect x="0" y={horizonY} width="800" height={110 - horizonY} />
+                      </clipPath>
+                    </defs>
 
-                  {/* Soft warm glow under the solar arc */}
-                  <path
-                    d="M 24 74 Q 180 -38 336 74 L 336 74 L 24 74 Z"
-                    fill="url(#solarFill)"
-                  />
-
-                  {/* Horizon line */}
-                  <line
-                    x1="12"
-                    y1="74"
-                    x2="348"
-                    y2="74"
-                    stroke="currentColor"
-                    strokeOpacity="0.24"
-                    strokeWidth="1"
-                    strokeDasharray="4 4"
-                  />
-
-                  {/* Full solar trajectory */}
-                  <path
-                    d="M 24 74 Q 180 -38 336 74"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeOpacity="0.28"
-                    strokeWidth="2"
-                  />
-
-                  {/* Elapsed daytime arc */}
-                  {solar?.isDaytime && p > 0 && (
+                    {/* Daytime golden glow above horizon */}
                     <path
-                      d="M 24 74 Q 180 -38 336 74"
-                      pathLength={1}
+                      d={areaPath}
+                      fill="url(#solarDayFill)"
+                      clipPath="url(#solarAboveHorizon)"
+                    />
+
+                    {/* Horizon line */}
+                    <line
+                      x1="0"
+                      y1={horizonY}
+                      x2="800"
+                      y2={horizonY}
+                      stroke="currentColor"
+                      strokeOpacity="0.24"
+                      strokeWidth="1"
+                      strokeDasharray="5 5"
+                    />
+
+                    {/* Nighttime curve below horizon */}
+                    <path
+                      d={wavePath}
+                      fill="none"
+                      stroke="rgba(148, 163, 184, 0.45)"
+                      strokeWidth="2"
+                      clipPath="url(#solarBelowHorizon)"
+                    />
+
+                    {/* Daytime curve above horizon */}
+                    <path
+                      d={wavePath}
                       fill="none"
                       stroke="#fbbf24"
                       strokeOpacity="0.9"
-                      strokeWidth="2.2"
-                      strokeLinecap="round"
-                      strokeDasharray={`${p} 1`}
+                      strokeWidth="2.4"
+                      clipPath="url(#solarAboveHorizon)"
                     />
-                  )}
+                  </svg>
 
-                  {/* Sunrise & sunset horizon anchors */}
-                  <circle cx="24" cy="74" r="3" fill="currentColor" fillOpacity="0.55" />
-                  <circle cx="336" cy="74" r="3" fill="currentColor" fillOpacity="0.55" />
+                  {/* Sunrise & sunset horizon anchors (HTML dots stay perfectly circular) */}
+                  <span
+                    className="pointer-events-none absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-300/80"
+                    style={{ left: `${risePctX}%`, top: `${horizonPctY}%` }}
+                  />
+                  <span
+                    className="pointer-events-none absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-orange-300/80"
+                    style={{ left: `${setPctX}%`, top: `${horizonPctY}%` }}
+                  />
 
-                  {/* Sun orb */}
-                  {solar?.isDaytime ? (
-                    <g>
-                      <circle cx={sunX} cy={sunY} r="10" fill="#fbbf24" fillOpacity="0.28" />
-                      <circle cx={sunX} cy={sunY} r="5" fill="#fde68a" stroke="#f59e0b" strokeWidth="1.5" />
-                    </g>
+                  {/* Current time sun / night orb */}
+                  {solar.isDaytime ? (
+                    <span
+                      className="pointer-events-none absolute flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-amber-400/30"
+                      style={{ left: `${obsPctX}%`, top: `${obsPctY}%` }}
+                    >
+                      <span className="h-2.5 w-2.5 rounded-full border border-amber-400 bg-amber-200 shadow-[0_0_8px_rgba(251,191,36,0.9)]" />
+                    </span>
                   ) : (
-                    <circle
-                      cx={p <= 0 ? 24 : 336}
-                      cy="74"
-                      r="4.5"
-                      fill="currentColor"
-                      fillOpacity="0.45"
-                    />
+                    <span
+                      className="pointer-events-none absolute flex h-4 w-4 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-slate-300/20"
+                      style={{ left: `${obsPctX}%`, top: `${obsPctY}%` }}
+                    >
+                      <span className="h-2 w-2 rounded-full border border-slate-300/80 bg-slate-200/90" />
+                    </span>
                   )}
-                </svg>
+                </div>
 
                 <div className="mt-1 flex items-center justify-between text-xs font-semibold">
                   <div className="flex items-center gap-1.5">
                     <Sunrise className="h-3.5 w-3.5 text-amber-300" />
                     <span className="opacity-75">{t(isZh, "日出", "Sunrise")}</span>
                     <span>{todaySunrise}</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 opacity-60 text-[11px]">
+                    <span>00:00</span>
+                    <span>·</span>
+                    <span>12:00</span>
+                    <span>·</span>
+                    <span>24:00</span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <Sunset className="h-3.5 w-3.5 text-orange-300" />
