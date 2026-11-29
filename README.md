@@ -71,6 +71,9 @@ pnpm build
 
 # 打包 Windows 安装包 (MSI / NSIS)
 pnpm tauri build
+
+# 打包微软商店包 (MSIX, 版本号默认读取 tauri.conf.json 并补齐为 0.1.0.0)
+./eng/package-msix.ps1
 ```
 
 ## 数据来源与第三方组件
