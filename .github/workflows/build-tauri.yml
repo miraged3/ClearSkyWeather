@@ -1,0 +1,104 @@
+name: Build Windows App
+
+on:
+  push:
+    branches:
+      - main
+      - feat/tauri-rewrite
+    tags:
+      - "v*"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Build Windows (x64 + ARM64)
+    runs-on: windows-latest
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v5
+        with:
+          version: 10
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: "pnpm"
+
+      - name: Install Rust toolchain (x64 + ARM64)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc,aarch64-pc-windows-msvc
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Rust check
+        run: cargo check --manifest-path src-tauri/Cargo.toml
+
+      - name: Run unit tests
+        run: pnpm test
+
+      - name: Build frontend
+        run: pnpm build
+
+      - name: Build Windows x64 installer
+        run: pnpm tauri build --target x86_64-pc-windows-msvc
+
+      - name: Build Windows ARM64 installer
+        run: pnpm tauri build --target aarch64-pc-windows-msvc
+
+      - name: Build Microsoft Store MSIX bundle (x64 + ARM64)
+        shell: pwsh
+        run: ./eng/package-msix.ps1 -Bundle
+
+      - name: Upload Store MSIX bundle
+        uses: actions/upload-artifact@v7
+        with:
+          name: ClearSkyWeather_x64_arm64.msixbundle
+          archive: false
+          if-no-files-found: error
+          path: src-tauri/target/release/bundle/msix/*.msixbundle
+
+      - name: Upload x64 NSIS setup
+        uses: actions/upload-artifact@v7
+        with:
+          name: ClearSkyWeather_x64-setup.exe
+          archive: false
+          if-no-files-found: error
+          path: src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+
+      - name: Upload ARM64 NSIS setup
+        uses: actions/upload-artifact@v7
+        with:
+          name: ClearSkyWeather_arm64-setup.exe
+          archive: false
+          if-no-files-found: error
+          path: src-tauri/target/aarch64-pc-windows-msvc/release/bundle/nsis/*.exe
+
+      - name: Create draft release on tag
+        if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $files = @(
+            Get-ChildItem "src-tauri/target/release/bundle/msix/*.msixbundle"
+            Get-ChildItem "src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe"
+            Get-ChildItem "src-tauri/target/aarch64-pc-windows-msvc/release/bundle/nsis/*.exe"
+          ) | ForEach-Object { $_.FullName }
+          gh release create $tag @files --draft --title "ClearSky Weather $tag" --notes "Windows installers (Store MSIX bundle x64+ARM64 / NSIS x64 & ARM64) for ClearSky Weather."

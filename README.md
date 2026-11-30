@@ -1,12 +1,13 @@
 <div align="center">
   <img src="eng/branding/clearsky-icon-preview.png" alt="晴空天气图标" width="128" />
-  <h1>晴空天气</h1>
-  <p>一款简洁、原生、注重隐私的 Windows 天气应用。</p>
+  <h1>晴空天气 · ClearSky Weather</h1>
+  <p>一款简洁、轻量、注重隐私的 Windows 桌面天气应用。</p>
   <p>
-    <strong>Windows 10 1809+</strong> ·
-    <strong>WinUI 3</strong> ·
-    <strong>.NET 10</strong> ·
-    <strong>版本 0.0.1</strong>
+    <strong>Windows 10 / 11</strong> ·
+    <strong>Tauri v2</strong> ·
+    <strong>React 19 + TypeScript</strong> ·
+    <strong>Tailwind CSS</strong> ·
+    <strong>v0.1.0</strong>
   </p>
   <p>
     <a href="docs/privacy-policy.md">隐私声明</a> ·
@@ -18,125 +19,73 @@
 
 ## 简介
 
-晴空天气（ClearSky Weather）是使用 WinUI 3 构建的原生 Windows 桌面天气应用。它提供当前天气、逐小时预报、七日预报、空气质量和天气预警，并支持多城市、设备定位、离线缓存和自定义背景。
+晴空天气（ClearSky Weather）是使用 **Tauri v2 + React + TypeScript + Tailwind CSS** 构建的轻量级 Windows 桌面天气应用。它提供实时天气、WebGL 实景气象动画、逐小时预报、七日预报、日出日落太阳轨迹、空气质量、天气预警、多城市管理与自定义背景裁切，并支持 Windows 原生定位、系统托盘挂后台与离线缓存。
 
-应用默认使用 Open-Meteo，无需注册账号或配置 API Key；也可以切换到和风天气，以使用其天气数据和预警能力。
+默认使用免 API Key 的 **Open-Meteo**；也可在设置中切换为 **和风天气（QWeather）** 以获取国内更精细的预报和灾害预警，并支持按城市叠加 **Weather Underground 个人气象站（PWS）** 实测数据。
 
-> [!NOTE]
-> 项目目前处于早期预览阶段。界面、配置格式和数据模型仍可能在后续版本中调整。
+## 主要功能
 
-## 功能
+- **WebGL 动态气象背景**：根据当前天气、昼夜、风速与降水量实时渲染体积云、日光光束、星空流星、4 层雨雪冰雹、4 种雷暴闪电与雾霾沙尘效果（支持在设置中开关）
+- **实时天气与细阴影排版**：体感温度、湿度、风向风速、降水量、气压、云量，亮/暗背景自适应与柔和文字阴影
+- **气压单位支持**：支持 `hPa`、`inHg` 以及 `hPa · inHg` 双单位同时显示
+- **24 小时 & 7 日预报**：逐小时温度曲线（按真实日出日落切换昼夜图标）、七日列表温度条与双折线图切换
+- **日出与日落轨迹**：展示今日日出日落时间、白昼时长与太阳实时轨迹弧线
+- **空气质量与天气预警**：US AQI、PM2.5 / PM10 及预警详情页
+- **多城市实时列表与管理**：支持输入联想搜索、Windows 原生定位、全部刷新、排序与批量删除
+- **个人气象站（PWS）叠加**：填写 Weather Underground API Key 后，可为任意已选城市绑定附近 PWS 站点或手动输入站点 ID 覆盖当前实况
+- **系统托盘挂后台**：支持托盘图标左键显示/隐藏窗口、右键退出，以及设置「关闭窗口时最小化到托盘」开关
+- **自定义背景与 16:9 裁切**：随天气自动切换背景，支持上传图片拖动缩放裁切并保留 10 分钟本地缓存
+- **双语切换**：支持跟随系统、简体中文与 English
 
-- 当前天气、体感温度、湿度、风力、降水、气压和能见度
-- 24 小时逐小时预报和 7 天预报
-- 实时空气质量、主要污染物和健康建议
-- 天气预警详情及 Windows 通知（取决于所选数据服务）
-- 城市搜索、已保存城市和城市实时天气
-- 通过 Windows 位置权限使用设备当前位置
-- 根据天气自动切换背景，也可以选择并裁切自定义图片
-- 摄氏度与华氏度切换
-- 跟随系统、浅色和深色主题
-- 简体中文、English 和跟随系统语言
-- SQLite 本地缓存；网络不可用时优先展示已有数据
-- 窄窗口、高 DPI 和 Windows 文字缩放适配
-
-## 获取与运行
-
-Microsoft Store 版本尚未公开发布。目前请从源码构建应用。
+## 本地开发与构建（Windows）
 
 ### 环境要求
 
-- Windows 10 版本 1809（Build 17763）或更高版本，推荐 Windows 11
-- [.NET SDK 10.0.100](https://dotnet.microsoft.com/download/dotnet/10.0) 或兼容的更新功能版本
-- Visual Studio，并安装 WinUI/Windows 应用开发工作负载；也可以使用命令行完成还原、构建和测试
-- 调试和旁加载时建议开启 Windows 开发者模式
+- Windows 10 / 11（内置 WebView2 运行时）
+- [Node.js](https://nodejs.org/) 20+ 与 [pnpm](https://pnpm.io/)
+- 如需运行/打包 Tauri 桌面端：安装 [Rust 工具链](https://rustup.rs/)（可执行 `winget install Rustlang.Rustup`）
 
-### 克隆与构建
-
-```powershell
-git clone https://github.com/miraged3/ClearSkyWeather.git
-cd ClearSkyWeather
-
-dotnet restore ClearSky.Weather.sln
-dotnet build ClearSky.Weather.sln -c Debug -p:Platform=x64
-dotnet test tests/ClearSky.Weather.Tests/ClearSky.Weather.Tests.csproj -c Debug
-```
-
-使用 Visual Studio 打开 `ClearSky.Weather.sln`，选择 `x64` 或 `ARM64` 后即可启动调试。
-
-### 生成 MSIX
+### 安装依赖与运行
 
 ```powershell
-dotnet build src/ClearSky.Weather/ClearSky.Weather.csproj `
-  -c Release `
-  -p:Platform=x64 `
-  -p:GenerateAppxPackageOnBuild=true
+pnpm install
+
+# 仅启动前端预览（无需 Rust）
+pnpm dev
+
+# 启动 Windows 桌面端调试窗口（需已安装 Rust）
+pnpm tauri dev
 ```
 
-生成的测试包位于 `src/ClearSky.Weather/AppPackages/`。仓库默认不包含发布证书，正式分发前需要使用自己的签名配置。
+### 测试与打包
 
-## 天气服务
+```powershell
+# Rust 编译检查
+cargo check --manifest-path src-tauri/Cargo.toml
 
-### Open-Meteo（默认）
+# 运行单元测试 (Vitest)
+pnpm test
 
-Open-Meteo 无需 API Key，开箱即用，提供城市搜索、当前天气、逐小时预报、每日预报和空气质量。
+# 类型检查与前端构建
+pnpm build
 
-Open-Meteo 公共接口的许可、署名和调用限制以其[官方条款](https://open-meteo.com/en/terms)为准。商业分发前请确认所使用端点和套餐满足你的使用场景。
+# 打包 Windows 安装包 (NSIS)
+pnpm tauri build
 
-### 和风天气（可选）
-
-在应用的“设置 → 数据服务”中选择和风天气，并填写账户专属 API Host 和 API Key。API Key 保存在 Windows 凭据保险箱中，不会写入 `appsettings.json`。
-
-### 位置与反向地理编码
-
-应用仅在用户主动选择“使用当前位置”后请求 Windows 位置权限，不会持续跟踪设备。坐标会发送给天气服务，并通过 BigDataCloud 解析为可读地名。详细的数据处理方式见[隐私声明](docs/privacy-policy.md)。
-
-## 项目结构
-
-```text
-ClearSky.Weather.sln
-├─ src/
-│  ├─ ClearSky.Weather/                WinUI 3 界面、ViewModel、Windows 服务与 MSIX
-│  ├─ ClearSky.Weather.Core/           领域模型、格式化逻辑和供应商抽象
-│  └─ ClearSky.Weather.Infrastructure/ 数据服务适配器、地理编码和 SQLite 持久化
-├─ tests/
-│  └─ ClearSky.Weather.Tests/          单元测试与适配器契约测试
-├─ docs/                               隐私、第三方声明和技术文档
-└─ eng/                                品牌素材生成工具
+# 打包微软商店包 (MSIX, 版本号默认读取 tauri.conf.json 并补齐为 0.1.0.0)
+./eng/package-msix.ps1
 ```
-
-核心层不依赖具体天气供应商。Open-Meteo、和风天气、缓存和地理编码均通过接口接入，界面只使用统一的天气模型。
-
-## 开发约定
-
-- 启用 Nullable 引用类型和 .NET 推荐代码分析规则
-- 编译警告视为错误
-- 新功能或缺陷修复应包含相应测试
-- UI 文案需要同步更新 `zh-CN` 和 `en-US` 资源
-- 不得在源码、日志、测试数据或 Issue 中提交 API Key、精确位置等敏感信息
-
-## 参与贡献
-
-欢迎提交 Issue 和 Pull Request。
-
-1. 在 Issue 中说明问题、使用场景或改动建议。
-2. Fork 仓库并从 `main` 创建功能分支。
-3. 完成修改并运行构建与测试。
-4. 提交 Pull Request，说明改动内容、验证方式以及涉及的界面变化。
-
-报告问题时，请提供 Windows 版本、应用版本和复现步骤；请勿公开上传 API Key、凭据或精确位置。
 
 ## 数据来源与第三方组件
 
-- [Open-Meteo](https://open-meteo.com/)：天气、城市搜索和空气质量数据
-- [QWeather / 和风天气](https://www.qweather.com/)：可选天气服务和预警数据
+- [Open-Meteo](https://open-meteo.com/)：默认天气、城市搜索与空气质量数据
+- [QWeather / 和风天气](https://www.qweather.com/)：可选天气服务与灾害预警
+- [Weather Underground](https://www.wunderground.com/)：可选个人气象站（PWS）实测数据
 - [BigDataCloud](https://www.bigdatacloud.com/)：反向地理编码
-- [Meteocons](https://github.com/basmilius/meteocons)：天气图标与动画素材
+- [Meteocons](https://github.com/basmilius/meteocons)：天气图标与 Lottie 动画
 
-完整版权及许可信息见[第三方许可与声明](docs/third-party-notices.md)。天气和预警信息仅供参考；涉及人身与财产安全时，请以当地官方机构发布的信息为准。
+完整版权与许可信息见 [第三方许可与声明](docs/third-party-notices.md)。天气和预警信息仅供参考，涉及安全决策请以当地官方机构发布为准。
 
 ## 许可证
 
 本项目采用 [MIT License](LICENSE) 开源。
-
-第三方组件、天气图标和动画素材不因本项目采用 MIT License 而改变其原有许可，具体信息见[第三方许可与声明](docs/third-party-notices.md)。
