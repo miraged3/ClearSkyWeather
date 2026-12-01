@@ -49,37 +49,114 @@ export function formatReverseGeocodedName(
   return subdivision || null;
 }
 
+async function fetchWithTimeout(
+  url: string,
+  timeoutMs = 8000,
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function parseFiniteCoordinates(
+  rawLat: unknown,
+  rawLon: unknown,
+): { latitude: number; longitude: number } | null {
+  const latitude = Number(rawLat);
+  const longitude = Number(rawLon);
+  if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
+    return { latitude, longitude };
+  }
+  return null;
+}
+
+/**
+ * Resolves approximate coordinates via public IP geolocation endpoints.
+ */
+export async function fetchIpCoordinates(): Promise<{
+  latitude: number;
+  longitude: number;
+}> {
+  try {
+    const res = await fetchWithTimeout("https://get.geojs.io/v1/ip/geo.json");
+    if (res.ok) {
+      const data = (await res.json()) as {
+        latitude?: string | number;
+        longitude?: string | number;
+      };
+      const coords = parseFiniteCoordinates(data.latitude, data.longitude);
+      if (coords) return coords;
+    }
+  } catch {
+    // Fall through to secondary IP geolocation provider
+  }
+
+  try {
+    const res = await fetchWithTimeout("https://ipwho.is/");
+    if (res.ok) {
+      const data = (await res.json()) as {
+        success?: boolean;
+        latitude?: string | number;
+        longitude?: string | number;
+      };
+      if (data.success !== false) {
+        const coords = parseFiniteCoordinates(data.latitude, data.longitude);
+        if (coords) return coords;
+      }
+    }
+  } catch {
+    // Both providers failed
+  }
+
+  throw new Error("IP geolocation failed");
+}
+
 async function getRawCoordinates(
-  isZh: boolean,
+  _isZh: boolean,
 ): Promise<{ latitude: number; longitude: number }> {
   if (isTauriRuntime()) {
-    return invoke<{ latitude: number; longitude: number }>(
-      "get_device_location",
-    );
+    try {
+      return await invoke<{ latitude: number; longitude: number }>(
+        "get_device_location",
+      );
+    } catch (err) {
+      console.warn(
+        "Native geolocation failed, falling back to IP geolocation:",
+        err,
+      );
+      return fetchIpCoordinates();
+    }
   }
 
-  if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
-    throw new Error(
-      t(
-        isZh,
-        "当前环境不支持设备定位。",
-        "Device geolocation is unavailable in this environment.",
-      ),
-    );
+  if (typeof navigator !== "undefined" && "geolocation" in navigator) {
+    try {
+      const position = await new Promise<GeolocationPosition>(
+        (resolve, reject) => {
+          navigator.geolocation.getCurrentPosition(resolve, reject, {
+            enableHighAccuracy: false,
+            timeout: 10000,
+            maximumAge: 300000,
+          });
+        },
+      );
+
+      return {
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+      };
+    } catch (err) {
+      console.warn(
+        "Browser geolocation failed, falling back to IP geolocation:",
+        err,
+      );
+    }
   }
 
-  const position = await new Promise<GeolocationPosition>((resolve, reject) => {
-    navigator.geolocation.getCurrentPosition(resolve, reject, {
-      enableHighAccuracy: false,
-      timeout: 10000,
-      maximumAge: 300000,
-    });
-  });
-
-  return {
-    latitude: position.coords.latitude,
-    longitude: position.coords.longitude,
-  };
+  return fetchIpCoordinates();
 }
 
 export async function locateCurrentCity(isZh: boolean): Promise<WeatherLocation> {

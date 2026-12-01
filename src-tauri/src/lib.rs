@@ -96,10 +96,52 @@ async fn get_device_location() -> Result<DeviceCoordinates, String> {
     })
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "linux")]
 #[tauri::command]
 async fn get_device_location() -> Result<DeviceCoordinates, String> {
-    Err("Native geolocation is only implemented on Windows".to_string())
+    use ashpd::desktop::location::{Accuracy, LocationProxy};
+    use futures_util::StreamExt;
+    use std::time::Duration;
+
+    let proxy = LocationProxy::new()
+        .await
+        .map_err(|e| format!("Failed to connect to location portal: {e}"))?;
+
+    let session = proxy
+        .create_session(None, None, Some(Accuracy::City))
+        .await
+        .map_err(|e| format!("Failed to create location session: {e}"))?;
+
+    let mut stream = match proxy.receive_location_updated().await {
+        Ok(stream) => stream,
+        Err(e) => {
+            let _ = session.close().await;
+            return Err(format!("Failed to subscribe to location updates: {e}"));
+        }
+    };
+
+    if let Err(e) = proxy.start(&session, None).await {
+        let _ = session.close().await;
+        return Err(format!("Failed to start location session: {e}"));
+    }
+
+    let result = match tokio::time::timeout(Duration::from_secs(8), stream.next()).await {
+        Ok(Some(location)) => Ok(DeviceCoordinates {
+            latitude: location.latitude(),
+            longitude: location.longitude(),
+        }),
+        Ok(None) => Err("Location stream ended without coordinates".to_string()),
+        Err(_) => Err("Timed out waiting for location update".to_string()),
+    };
+
+    let _ = session.close().await;
+    result
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "linux")))]
+#[tauri::command]
+async fn get_device_location() -> Result<DeviceCoordinates, String> {
+    Err("Native geolocation is only implemented on Windows and Linux".to_string())
 }
 
 fn show_main_window<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {

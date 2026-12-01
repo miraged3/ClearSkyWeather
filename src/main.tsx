@@ -29,6 +29,17 @@ document.addEventListener(
   { passive: false },
 );
 
+const preventMultiTouchZoom = (e: TouchEvent) => {
+  if (e.touches.length > 1) {
+    e.preventDefault();
+  }
+};
+
+document.addEventListener("touchstart", preventMultiTouchZoom, { passive: false });
+document.addEventListener("touchmove", preventMultiTouchZoom, { passive: false });
+document.addEventListener("gesturestart", (e) => e.preventDefault(), { passive: false });
+document.addEventListener("gesturechange", (e) => e.preventDefault(), { passive: false });
+
 document.addEventListener("keydown", (e) => {
   const key = e.key.toLowerCase();
 

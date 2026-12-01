@@ -95,9 +95,9 @@ export function ShellLayout({
       <div className="flex min-h-0 flex-1">
         {/* Collapsible Navigation Rail */}
         <aside
-          className={`flex shrink-0 flex-col justify-between py-2 transition-all duration-200 ${
+          className={`flex shrink-0 flex-col justify-between overflow-hidden py-2 transition-[width,background-color] duration-200 ease-out ${
             paneOpen
-              ? "w-48 bg-black/25 backdrop-blur-xl"
+              ? "w-48 bg-black/25 backdrop-blur-md"
               : "w-12 bg-transparent"
           }`}
         >

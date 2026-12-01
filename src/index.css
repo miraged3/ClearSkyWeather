@@ -10,6 +10,7 @@
     -webkit-user-select: none;
     cursor: default;
     overscroll-behavior: none;
+    touch-action: pan-x pan-y;
     font-family:
       "Segoe UI Variable",
       "Segoe UI",

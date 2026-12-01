@@ -1,3 +1,5 @@
+allowBuilds:
+  esbuild: true
 minimumReleaseAgeExclude:
   - '@tauri-apps/api@2.13.0'
   - '@tauri-apps/cli-darwin-arm64@2.13.0'
@@ -12,5 +14,3 @@ minimumReleaseAgeExclude:
   - '@tauri-apps/cli-win32-ia32-msvc@2.13.0'
   - '@tauri-apps/cli-win32-x64-msvc@2.13.0'
   - '@tauri-apps/cli@2.13.0'
-onlyBuiltDependencies:
-  - esbuild
