@@ -44,9 +44,11 @@ import { resolveIsZh, t } from "./i18n/strings";
 import { BackgroundLayer } from "./components/BackgroundLayer";
 import { ShellLayout, type NavTab } from "./components/ShellLayout";
 import { HomePage } from "./components/HomePage";
+import { WeatherMapPage } from "./components/WeatherMapPage";
 import { CitiesPage } from "./components/CitiesPage";
 import { SettingsPage } from "./components/SettingsPage";
 import { AlertDetailView } from "./components/AlertDetailView";
+import { isDarkBasemapStyle, type MapBasemapStyle } from "./services/radar";
 
 const BACKGROUND_REFRESH_INTERVAL_MS = 10 * 60 * 1000;
 
@@ -168,6 +170,7 @@ export function App() {
   const [isStale, setIsStale] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isLightText, setIsLightText] = useState(true);
+  const [mapBasemap, setMapBasemap] = useState<MapBasemapStyle>("dark");
   const [homeRefreshKey, setHomeRefreshKey] = useState(0);
   const [citySearchFocusKey, setCitySearchFocusKey] = useState(0);
 
@@ -608,6 +611,12 @@ export function App() {
     setActiveTab("home");
   };
 
+  const handleSelectMapLocation = (loc: WeatherLocation) => {
+    setActiveLocationId(loc.id);
+    saveActiveLocationId(loc.id);
+    setSelectedAlert(null);
+  };
+
   const handleAddAndSelectLocation = (loc: WeatherLocation) => {
     let targetLoc = loc;
     setSavedLocations((prev) => {
@@ -688,7 +697,9 @@ export function App() {
         windSpeedKmh={snapshot?.current.windSpeedKmh}
         precipitationMm={snapshot?.current.precipitationMm}
         cloudCoverPercent={snapshot?.current.cloudCoverPercent}
-        animationsEnabled={preferences.weatherAnimationsEnabled}
+        animationsEnabled={
+          preferences.weatherAnimationsEnabled && activeTab !== "map"
+        }
         onContrastChange={setIsLightText}
       />
       <ShellLayout
@@ -696,6 +707,7 @@ export function App() {
         onNavigate={handleNavigate}
         isZh={isZh}
         isLightText={isLightText}
+        isDarkMap={isDarkBasemapStyle(mapBasemap)}
       >
         {activeTab === "home" && activeLocation && (
           selectedAlert ? (
@@ -727,8 +739,20 @@ export function App() {
                 updatePreferences({ aqiStandard })
               }
               onSelectAlert={setSelectedAlert}
+              onOpenMap={() => handleNavigate("map")}
             />
           )
+        )}
+        {activeTab === "map" && activeLocation && (
+          <WeatherMapPage
+            location={activeLocation}
+            savedLocations={savedLocations}
+            timeZoneId={snapshot?.timeZoneId}
+            isZh={isZh}
+            basemap={mapBasemap}
+            onChangeBasemap={setMapBasemap}
+            onSelectLocation={handleSelectMapLocation}
+          />
         )}
         {activeTab === "cities" && (
           <CitiesPage

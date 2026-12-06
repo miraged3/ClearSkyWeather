@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { CloudSun, MapPin, Menu, Minus, Settings, Square, X } from "lucide-react";
+import { CloudSun, Map, MapPin, Menu, Minus, Settings, Square, X } from "lucide-react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { t } from "../i18n/strings";
 
-export type NavTab = "home" | "cities" | "settings";
+export type NavTab = "home" | "map" | "cities" | "settings";
 
 interface ShellLayoutProps {
   activeTab: NavTab;
   onNavigate: (tab: NavTab) => void;
   isZh: boolean;
   isLightText: boolean;
+  isDarkMap?: boolean;
   children: ReactNode;
 }
 
@@ -22,6 +23,7 @@ export function ShellLayout({
   onNavigate,
   isZh,
   isLightText,
+  isDarkMap = true,
   children,
 }: ShellLayoutProps) {
   const [paneOpen, setPaneOpen] = useState(false);
@@ -82,11 +84,14 @@ export function ShellLayout({
     };
   }, [paneOpen]);
 
-  const textTone = isLightText
+  const isMapTab = activeTab === "map";
+  const effectiveLightText = isMapTab ? isDarkMap : isLightText;
+
+  const textTone = effectiveLightText
     ? "text-white text-shadow-overlay"
     : "text-slate-900 text-shadow-overlay-dark";
 
-  const titleBtnHover = isLightText ? "hover:bg-white/10" : "hover:bg-slate-900/8";
+  const titleBtnHover = effectiveLightText ? "hover:bg-white/12" : "hover:bg-slate-900/8";
 
   const handleWindowAction = async (action: "minimize" | "maximize" | "close") => {
     if (!inTauri) return;
@@ -107,30 +112,53 @@ export function ShellLayout({
 
   const navItems: Array<{ id: NavTab; label: string; icon: ReactNode }> = [
     { id: "home", label: t(isZh, "天气", "Weather"), icon: <CloudSun className="h-4 w-4" /> },
+    { id: "map", label: t(isZh, "地图", "Map"), icon: <Map className="h-4 w-4" /> },
     { id: "cities", label: t(isZh, "城市", "Cities"), icon: <MapPin className="h-4 w-4" /> },
   ];
 
   const asideSurface = paneOpen
-    ? isLightText
-      ? "w-40 border-white/18 bg-slate-950/42 backdrop-blur-xl shadow-2xl"
-      : "w-40 border-slate-900/12 bg-white/68 backdrop-blur-xl shadow-2xl"
-    : "w-[46px] border-transparent bg-transparent shadow-none";
+    ? effectiveLightText
+      ? isMapTab
+        ? "w-40 border-white/15 bg-slate-950/78 backdrop-blur-xl shadow-2xl"
+        : "w-40 border-white/18 bg-slate-950/42 backdrop-blur-xl shadow-2xl"
+      : isMapTab
+        ? "w-40 border-slate-900/12 bg-white/88 backdrop-blur-xl shadow-2xl"
+        : "w-40 border-slate-900/12 bg-white/68 backdrop-blur-xl shadow-2xl"
+    : isMapTab
+      ? effectiveLightText
+        ? "w-[46px] border-white/15 bg-slate-950/72 backdrop-blur-xl shadow-lg"
+        : "w-[46px] border-slate-900/12 bg-white/84 backdrop-blur-xl shadow-lg"
+      : "w-[46px] border-transparent bg-transparent shadow-none";
 
-  const navBtnActive = isLightText ? "bg-white/16" : "bg-slate-900/10";
-  const navBtnHover = isLightText ? "hover:bg-white/10" : "hover:bg-slate-900/6";
-  const activePillColor = isLightText ? "bg-sky-300" : "bg-sky-600";
-  const dividerColor = paneOpen
-    ? isLightText
-      ? "border-white/12"
-      : "border-slate-900/10"
-    : "border-transparent";
+  const navBtnActive = effectiveLightText ? "bg-white/16" : "bg-slate-900/10";
+  const navBtnHover = effectiveLightText ? "hover:bg-white/10" : "hover:bg-slate-900/6";
+  const activePillColor = effectiveLightText ? "bg-sky-300" : "bg-sky-600";
+  const dividerColor =
+    paneOpen || isMapTab
+      ? effectiveLightText
+        ? "border-white/12"
+        : "border-slate-900/10"
+      : "border-transparent";
 
   return (
     <div className={`relative z-10 flex h-screen flex-col overflow-hidden ${textTone}`}>
+      {/* Full-window map background layer */}
+      {isMapTab && (
+        <main className="animate-page-enter absolute inset-0 z-0 overflow-hidden">
+          {children}
+        </main>
+      )}
+
       {/* Custom Title Bar */}
       <header
         data-tauri-drag-region
-        className="flex h-8 shrink-0 items-center justify-between pl-3 select-none"
+        className={`relative z-20 flex h-8 shrink-0 items-center justify-between pl-3 select-none transition-colors ${
+          isMapTab
+            ? effectiveLightText
+              ? "bg-gradient-to-b from-slate-950/65 via-slate-950/30 to-transparent"
+              : "bg-gradient-to-b from-white/80 via-white/40 to-transparent"
+            : ""
+        }`}
       >
         <div className="flex items-center gap-2">
           <img src="/assets/app-icon.png" alt="" className="h-4 w-4 rounded-sm" />
@@ -194,15 +222,21 @@ export function ShellLayout({
         )}
       </header>
 
-      <div className="relative flex min-h-0 flex-1">
+      <div
+        className={`relative flex min-h-0 flex-1 ${
+          isMapTab ? "pointer-events-none" : ""
+        }`}
+      >
         {/* Fixed rail spacer keeps <main> width & layout completely stable */}
-        <div className="w-12 shrink-0" aria-hidden="true" />
+        {!isMapTab && <div className="w-12 shrink-0" aria-hidden="true" />}
 
         {/* Floating Frosted-Glass Navigation Overlay */}
         <aside
           ref={asideRef}
           aria-label={t(isZh, "主导航", "Primary navigation")}
-          className={`absolute top-1 bottom-2.5 left-1.5 z-30 flex flex-col justify-between overflow-hidden rounded-2xl border px-1.5 py-2 transition-[width,background-color,border-color,box-shadow] duration-200 ease-out motion-reduce:transition-none ${asideSurface}`}
+          className={`pointer-events-auto absolute z-30 flex flex-col justify-between overflow-hidden rounded-2xl border px-1.5 py-2 transition-[width,background-color,border-color,box-shadow] duration-200 ease-out motion-reduce:transition-none ${
+            isMapTab ? "top-2 bottom-3.5 left-2.5" : "top-1 bottom-2.5 left-1.5"
+          } ${asideSurface}`}
         >
           <div className="flex flex-col gap-1">
             <button
@@ -288,15 +322,17 @@ export function ShellLayout({
           </div>
         </aside>
 
-        {/* Main Content */}
-        <main className="min-w-0 flex-1 overflow-y-auto">
-          <div
-            key={activeTab}
-            className="animate-page-enter mx-auto w-full max-w-[1120px] px-5 pt-6 pb-12 md:px-10 md:pt-9 md:pb-16"
-          >
-            {children}
-          </div>
-        </main>
+        {/* Main Content (non-map pages) */}
+        {!isMapTab && (
+          <main className="min-w-0 flex-1 overflow-y-auto">
+            <div
+              key={activeTab}
+              className="animate-page-enter mx-auto w-full max-w-[1120px] px-5 pt-6 pb-12 md:px-10 md:pt-9 md:pb-16"
+            >
+              {children}
+            </div>
+          </main>
+        )}
       </div>
     </div>
   );

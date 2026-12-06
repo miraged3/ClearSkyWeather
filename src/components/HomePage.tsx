@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  ArrowRight,
   Calendar,
   ChevronDown,
   Clock,
@@ -48,7 +49,7 @@ import {
 } from "../utils/formatters";
 import { getAqiMeta, t } from "../i18n/strings";
 import { isPlaceholderLocationName } from "../services/geolocation";
-import { RadarMapModal } from "./RadarMapModal";
+import { RadarMiniPreview } from "./RadarMiniPreview";
 import { WeatherLottieIcon } from "./WeatherLottieIcon";
 
 interface HomePageProps {
@@ -65,6 +66,7 @@ interface HomePageProps {
   onToggleDailyView: (mode: "list" | "chart") => void;
   onChangeAqiStandard: (standard: AqiStandardPreference) => void;
   onSelectAlert: (alert: WeatherAlert) => void;
+  onOpenMap: () => void;
 }
 
 export function HomePage({
@@ -81,13 +83,15 @@ export function HomePage({
   onToggleDailyView,
   onChangeAqiStandard,
   onSelectAlert,
+  onOpenMap,
 }: HomePageProps) {
   const [nowTick, setNowTick] = useState(() => Date.now());
-  const [radarOpen, setRadarOpen] = useState(false);
+  const [radarPreviewOpen, setRadarPreviewOpen] = useState(false);
   const [expandedDayDate, setExpandedDayDate] = useState<string | null>(null);
 
   useEffect(() => {
     setExpandedDayDate(null);
+    setRadarPreviewOpen(false);
   }, [location.id]);
 
   useEffect(() => {
@@ -379,44 +383,79 @@ export function HomePage({
       <hr className="border-current/20" />
 
       {/* Current Weather Details */}
-      {metrics.length > 0 && (
-        <div className="my-5 grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-3">
-          {metrics.map((m, idx) => (
-            <div
-              key={m.label}
-              style={{ animationDelay: `${idx * 45}ms` }}
-              className="animate-fade-up flex min-h-[52px] items-center gap-3"
-            >
-              <div className="w-[2px] self-stretch bg-current opacity-35" />
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5 text-[11px] tracking-wider uppercase opacity-70">
-                  {m.icon}
-                  <span>{m.label}</span>
-                </div>
-                <div
-                  className="mt-0.5 truncate text-base font-semibold"
-                  title={m.value}
-                >
-                  {m.value}
+      {metrics.length > 0 && (() => {
+        const n = metrics.length;
+        const metricsGridClass =
+          n <= 2
+            ? "grid-cols-2"
+            : n === 3 || n === 6 || n === 9
+              ? "grid-cols-2 sm:grid-cols-3"
+              : n === 4
+                ? "grid-cols-2 sm:grid-cols-4"
+                : n === 5
+                  ? "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5"
+                  : n === 7 || n === 8
+                    ? "grid-cols-2 md:grid-cols-4"
+                    : n === 10
+                      ? "grid-cols-2 md:grid-cols-4 lg:grid-cols-5"
+                      : n === 11 || n === 12
+                        ? "grid-cols-2 sm:grid-cols-3 md:grid-cols-4"
+                        : "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5";
+
+        return (
+          <div className={`my-5 grid gap-x-4 gap-y-4 ${metricsGridClass}`}>
+            {metrics.map((m, idx) => (
+              <div
+                key={m.label}
+                style={{ animationDelay: `${idx * 45}ms` }}
+                className="animate-fade-up flex min-h-[52px] items-center gap-3"
+              >
+                <div className="w-[2px] self-stretch bg-current opacity-35" />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 text-[11px] tracking-wider uppercase opacity-70">
+                    {m.icon}
+                    <span>{m.label}</span>
+                  </div>
+                  <div
+                    className="mt-0.5 truncate text-base font-semibold"
+                    title={m.value}
+                  >
+                    {m.value}
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
-        </div>
-      )}
+            ))}
+          </div>
+        );
+      })()}
 
       {/* Minutely Precipitation & Radar */}
       {current && (() => {
         const minutely = snapshot?.minutely ?? [];
-        const hasPrecip = minutely.some((m) => m.precipitationMm > 0);
+        const hasMinutelyPrecip = minutely.some((m) => m.precipitationMm > 0);
+        const isCurrentPrecipCondition =
+          current.condition === "rain" ||
+          current.condition === "thunderstorm" ||
+          current.condition === "snow" ||
+          current.condition === "hail" ||
+          current.condition === "freezing-rain" ||
+          current.condition === "sleet";
+        const isPrecipitationActive =
+          hasMinutelyPrecip ||
+          (current.precipitationMm ?? 0) > 0 ||
+          isCurrentPrecipCondition;
+        const showRadarPreview = isPrecipitationActive || radarPreviewOpen;
+
         const maxPrecip = Math.max(0.1, ...minutely.map((m) => m.precipitationMm));
         const firstWetIdx = minutely.findIndex((m) => m.precipitationMm > 0);
         const intervalMins = snapshot?.minutelyIntervalMinutes ?? 15;
         const summary =
           snapshot?.minutelySummary ??
           (minutely.length === 0
-            ? t(isZh, "查看实时降水雷达分布", "View live precipitation radar")
-            : hasPrecip
+            ? isPrecipitationActive
+              ? t(isZh, "当前有降水，查看周边雷达回波演变", "Precipitation active — view radar movement")
+              : t(isZh, "暂无分钟级降水，可预览周边实时雷达", "No minutely precipitation — preview live radar")
+            : hasMinutelyPrecip
               ? firstWetIdx === 0
                 ? t(isZh, "当前正在降水，未来 2 小时持续监测中", "Precipitation ongoing over the next 2 hours")
                 : t(
@@ -426,69 +465,154 @@ export function HomePage({
                   )
               : t(isZh, "未来 2 小时无明显降水", "No significant precipitation in the next 2 hours"));
 
+        const cardTone = isLightText
+          ? "border-white/16 bg-white/10"
+          : "border-slate-900/12 bg-white/62";
+        const innerDivider = isLightText
+          ? "border-white/12"
+          : "border-slate-900/10";
+
         return (
           <>
             <hr className="border-current/20" />
-            <section className="my-5 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2 text-sm font-medium">
-                  <CloudRain className="h-4 w-4 shrink-0 opacity-75" />
-                  <span>{summary}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setRadarOpen(true)}
-                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
-                    isLightText
-                      ? "border-white/18 bg-white/10 hover:bg-white/18"
-                      : "border-slate-900/15 bg-white/60 hover:bg-white/85"
-                  }`}
-                >
-                  <Radar className="h-3.5 w-3.5" />
-                  <span>{t(isZh, "降水雷达", "Radar map")}</span>
-                </button>
-              </div>
-
-              {hasPrecip && minutely.length > 0 && (
+            <section className="my-5">
+              {showRadarPreview ? (
                 <div
-                  className={`rounded-xl border px-4 py-3 backdrop-blur-sm ${
-                    isLightText
-                      ? "border-current/12 bg-black/15"
-                      : "border-slate-900/12 bg-white/55"
-                  }`}
+                  className={`animate-fade-up grid grid-cols-1 overflow-hidden rounded-xl border backdrop-blur-md sm:grid-cols-[1.25fr_1fr] ${cardTone}`}
                 >
-                  <div className="flex h-16 items-end gap-1.5">
-                    {minutely.map((m) => {
-                      const pct = Math.max(
-                        m.precipitationMm > 0 ? 12 : 4,
-                        Math.round((m.precipitationMm / maxPrecip) * 100),
-                      );
-                      return (
-                        <div
-                          key={m.time}
-                          className="flex h-full flex-1 flex-col items-center justify-end gap-1"
-                          title={`${m.time.slice(11, 16)} · ${formatPrecipitation(m.precipitationMm, precipUnit)}`}
-                        >
-                          <div
-                            className={`w-full rounded-t-sm transition-all ${
-                              m.precipitationMm > 0
+                  {/* Left: Precipitation Status & Minutely Bars (No nested card) */}
+                  <div className="flex flex-col justify-between gap-3 p-4">
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold">
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              isPrecipitationActive
                                 ? isLightText
-                                  ? "bg-sky-300/85"
-                                  : "bg-sky-600/85"
-                                : "bg-current/15"
+                                  ? "bg-sky-300"
+                                  : "bg-sky-500"
+                                : isLightText
+                                  ? "bg-emerald-300"
+                                  : "bg-emerald-500"
                             }`}
-                            style={{ height: `${pct}%` }}
                           />
+                          <span className="opacity-80">
+                            {isPrecipitationActive
+                              ? t(isZh, "降水监测 · 实时雷达", "Precipitation · Live radar")
+                              : t(isZh, "实时雷达预览", "Live radar preview")}
+                          </span>
                         </div>
-                      );
-                    })}
+                        {!isPrecipitationActive && (
+                          <button
+                            type="button"
+                            onClick={() => setRadarPreviewOpen(false)}
+                            className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] opacity-65 transition-opacity hover:opacity-100"
+                          >
+                            <span>{t(isZh, "收起", "Collapse")}</span>
+                            <ChevronDown className="h-3 w-3 rotate-180" />
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="mt-1.5 text-sm leading-snug font-semibold">
+                        {summary}
+                      </div>
+                    </div>
+
+                    {hasMinutelyPrecip && minutely.length > 0 ? (
+                      <div>
+                        <div className="flex h-12 items-end gap-1.5">
+                          {minutely.map((m) => {
+                            const pct = Math.max(
+                              m.precipitationMm > 0 ? 14 : 5,
+                              Math.round((m.precipitationMm / maxPrecip) * 100),
+                            );
+                            return (
+                              <div
+                                key={m.time}
+                                className="flex h-full flex-1 items-end"
+                                title={`${m.time.slice(11, 16)} · ${formatPrecipitation(m.precipitationMm, precipUnit)}`}
+                              >
+                                <div
+                                  className={`w-full rounded-t-sm transition-all ${
+                                    m.precipitationMm > 0
+                                      ? isLightText
+                                        ? "bg-sky-300/85"
+                                        : "bg-sky-600/85"
+                                      : "bg-current/15"
+                                  }`}
+                                  style={{ height: `${pct}%` }}
+                                />
+                              </div>
+                            );
+                          })}
+                        </div>
+                        <div className="mt-1.5 flex justify-between text-[10px] opacity-65 tabular-nums">
+                          <span>{minutely[0]?.time.slice(11, 16)}</span>
+                          <span>
+                            {minutely[Math.floor(minutely.length / 2)]?.time.slice(11, 16)}
+                          </span>
+                          <span>{minutely[minutely.length - 1]?.time.slice(11, 16)}</span>
+                        </div>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={onOpenMap}
+                        className="group inline-flex w-fit items-center gap-1.5 text-xs font-semibold opacity-85 transition-opacity hover:opacity-100"
+                      >
+                        <Radar className="h-3.5 w-3.5" />
+                        <span>{t(isZh, "打开完整天气地图", "Open full weather map")}</span>
+                        <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                      </button>
+                    )}
                   </div>
-                  <div className="mt-1.5 flex justify-between text-[10px] opacity-65">
-                    <span>{minutely[0]?.time.slice(11, 16)}</span>
-                    <span>
-                      {minutely[Math.floor(minutely.length / 2)]?.time.slice(11, 16)}
-                    </span>
-                    <span>{minutely[minutely.length - 1]?.time.slice(11, 16)}</span>
+
+                  {/* Right: Live Mini Radar Map */}
+                  <div
+                    className={`border-t sm:border-t-0 sm:border-l ${innerDivider}`}
+                  >
+                    <RadarMiniPreview
+                      location={location}
+                      timeZoneId={snapshot?.timeZoneId}
+                      isZh={isZh}
+                      onOpenFullMap={onOpenMap}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setRadarPreviewOpen(true)}
+                    className="group flex min-w-0 items-center gap-2 text-left text-sm font-medium transition-opacity hover:opacity-90"
+                  >
+                    <CloudRain className="h-4 w-4 shrink-0 opacity-75" />
+                    <span className="truncate">{summary}</span>
+                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setRadarPreviewOpen(true)}
+                      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium opacity-80 transition-colors hover:opacity-100 ${
+                        isLightText ? "hover:bg-white/10" : "hover:bg-slate-900/6"
+                      }`}
+                    >
+                      <span>{t(isZh, "展开预览", "Preview")}</span>
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onOpenMap}
+                      className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                        isLightText
+                          ? "border-white/18 bg-white/10 hover:bg-white/18"
+                          : "border-slate-900/15 bg-white/60 hover:bg-white/85"
+                      }`}
+                    >
+                      <Radar className="h-3.5 w-3.5" />
+                      <span>{t(isZh, "天气地图", "Weather map")}</span>
+                    </button>
                   </div>
                 </div>
               )}
@@ -627,7 +751,7 @@ export function HomePage({
         </div>
 
         {preferences.dailyView === "list" ? (
-          <div className="divide-y divide-current/15">
+          <div className="space-y-1">
             {daily.map((d, idx) => {
               const startPct =
                 weekRange < 0.1
@@ -648,167 +772,438 @@ export function HomePage({
                     )
                   : 50;
 
-              const expanded = expandedDayDate === d.date;
+              const shortDate =
+                d.date.length >= 10
+                  ? `${d.date.slice(5, 7)}/${d.date.slice(8, 10)}`
+                  : d.date;
+
+              const riseMin = parseTimeMinutes(d.sunrise);
+              const setMin = parseTimeMinutes(d.sunset);
+              const hasSolar = Boolean(d.sunrise && d.sunset);
+              const daylightMinutes =
+                riseMin !== null && setMin !== null
+                  ? setMin >= riseMin
+                    ? setMin - riseMin
+                    : 24 * 60 - riseMin + setMin
+                  : null;
+              const daylightLabel =
+                daylightMinutes !== null && daylightMinutes > 0
+                  ? formatDaylightDuration(daylightMinutes, isZh)
+                  : null;
+
+              let todaySunCoords: { x: number; y: number } | null = null;
+              if (idx === 0 && hasSolar && current) {
+                const obsMin = getCityCurrentMinutes({
+                  timeZoneId: snapshot?.timeZoneId ?? location.timeZoneId,
+                  utcOffsetSeconds: snapshot?.utcOffsetSeconds,
+                  fallbackTime: current.observedAt,
+                  now: new Date(nowTick),
+                });
+                const solarState =
+                  obsMin !== null
+                    ? computeSolarState(
+                        minutesToHm(obsMin),
+                        d.sunrise,
+                        d.sunset,
+                      )
+                    : null;
+                if (solarState?.isDaytime) {
+                  const p = solarState.progress;
+                  todaySunCoords = {
+                    x: 6 + 52 * p,
+                    y: 26 - 56 * p * (1 - p),
+                  };
+                }
+              }
+
+              const otherMetrics: Array<{
+                key: string;
+                label: string;
+                value: string;
+                icon: React.ReactNode;
+                bar?: { pct: number; background: string };
+              }> = [];
+
+              if (d.uvIndexMax !== undefined) {
+                const uv = d.uvIndexMax;
+                const uvPct = Math.max(10, Math.min(100, (uv / 11) * 100));
+                const uvGradient =
+                  uv < 3
+                    ? "linear-gradient(90deg, #4ade80, #22c55e)"
+                    : uv < 6
+                      ? "linear-gradient(90deg, #4ade80, #facc15)"
+                      : uv < 8
+                        ? "linear-gradient(90deg, #facc15, #fb923c)"
+                        : uv < 11
+                          ? "linear-gradient(90deg, #fb923c, #f87171)"
+                          : "linear-gradient(90deg, #f87171, #c084fc)";
+                otherMetrics.push({
+                  key: "uv",
+                  label: t(isZh, "最高紫外线", "Max UV"),
+                  value: formatUvIndex(uv, isZh),
+                  icon: (
+                    <Sun
+                      className={`h-3.5 w-3.5 shrink-0 ${
+                        isLightText ? "text-amber-300" : "text-amber-600"
+                      }`}
+                    />
+                  ),
+                  bar: { pct: uvPct, background: uvGradient },
+                });
+              }
+
+              if (
+                d.precipitationProbabilityMax !== undefined ||
+                d.precipitationMmSum !== undefined
+              ) {
+                const precipValue = [
+                  d.precipitationProbabilityMax !== undefined
+                    ? `${d.precipitationProbabilityMax}%`
+                    : undefined,
+                  d.precipitationMmSum !== undefined
+                    ? formatPrecipitation(d.precipitationMmSum, precipUnit)
+                    : undefined,
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
+                otherMetrics.push({
+                  key: "precip",
+                  label: t(isZh, "降水预报", "Precipitation"),
+                  value: precipValue,
+                  icon: (
+                    <Umbrella
+                      className={`h-3.5 w-3.5 shrink-0 ${
+                        isLightText ? "text-sky-300" : "text-sky-600"
+                      }`}
+                    />
+                  ),
+                  bar:
+                    d.precipitationProbabilityMax !== undefined
+                      ? {
+                          pct: Math.max(
+                            d.precipitationProbabilityMax > 0 ? 8 : 0,
+                            Math.min(100, d.precipitationProbabilityMax),
+                          ),
+                          background: isLightText
+                            ? "linear-gradient(90deg, #38bdf8, #7dd3fc)"
+                            : "linear-gradient(90deg, #0284c7, #38bdf8)",
+                        }
+                      : undefined,
+                });
+              }
+
+              if (d.windSpeedMaxKmh !== undefined) {
+                otherMetrics.push({
+                  key: "wind",
+                  label: t(isZh, "最大风力", "Max wind"),
+                  value: [
+                    formatWindDirection(d.windDirectionDegrees, isZh),
+                    formatWindSpeed(d.windSpeedMaxKmh, windUnit, isZh),
+                  ]
+                    .filter(Boolean)
+                    .join(" · "),
+                  icon: (
+                    <Wind
+                      className={`h-3.5 w-3.5 shrink-0 ${
+                        isLightText ? "text-teal-200" : "text-teal-600"
+                      }`}
+                    />
+                  ),
+                });
+              }
+
+              if (d.humidityPercent !== undefined) {
+                otherMetrics.push({
+                  key: "humidity",
+                  label: t(isZh, "相对湿度", "Humidity"),
+                  value: `${d.humidityPercent}%`,
+                  icon: (
+                    <Droplets
+                      className={`h-3.5 w-3.5 shrink-0 ${
+                        isLightText ? "text-cyan-200" : "text-cyan-600"
+                      }`}
+                    />
+                  ),
+                  bar: {
+                    pct: Math.max(6, Math.min(100, d.humidityPercent)),
+                    background: isLightText
+                      ? "linear-gradient(90deg, #22d3ee, #a5f3fc)"
+                      : "linear-gradient(90deg, #0891b2, #22d3ee)",
+                  },
+                });
+              }
+
+              if (d.pressureHpa !== undefined) {
+                otherMetrics.push({
+                  key: "pressure",
+                  label: t(isZh, "气压", "Pressure"),
+                  value: formatPressure(d.pressureHpa, pressureUnit),
+                  icon: (
+                    <Gauge
+                      className={`h-3.5 w-3.5 shrink-0 ${
+                        isLightText ? "text-indigo-200" : "text-indigo-600"
+                      }`}
+                    />
+                  ),
+                });
+              }
+
+              const hasDetails = hasSolar || otherMetrics.length > 0;
+              const expanded = hasDetails && expandedDayDate === d.date;
+              const prevExpanded =
+                idx > 0 && expandedDayDate === daily[idx - 1]?.date;
+              const showTopDivider = idx > 0 && !expanded && !prevExpanded;
+
               return (
                 <div key={d.date}>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setExpandedDayDate((prev) =>
-                        prev === d.date ? null : d.date,
-                      )
-                    }
-                    className={`grid h-16 w-full grid-cols-[56px_40px_76px_1fr_20px] items-center gap-2.5 text-left transition-colors ${
-                      isLightText ? "hover:bg-white/6" : "hover:bg-slate-900/5"
-                    } rounded-lg px-1.5`}
+                  {showTopDivider && (
+                    <div className="mx-3 h-px bg-current/14" />
+                  )}
+                  <div
+                    className={`rounded-xl border transition-all duration-200 ${
+                      expanded
+                        ? isLightText
+                          ? "border-white/18 bg-white/12 backdrop-blur-md shadow-[0_6px_24px_rgba(0,0,0,0.10)]"
+                          : "border-slate-900/12 bg-white/65 backdrop-blur-md shadow-[0_6px_24px_rgba(15,23,42,0.06)]"
+                        : isLightText
+                          ? "border-transparent hover:bg-white/8"
+                          : "border-transparent hover:bg-slate-900/5"
+                    }`}
                   >
-                    <span className="text-sm font-semibold" title={d.date}>
-                      {getDayLabel(d.date, idx)}
-                    </span>
-                    <img
-                      src={getWeatherIconPath(d.condition, true)}
-                      alt={d.description}
-                      className="h-9 w-9 justify-self-center"
-                    />
-                    <div className="min-w-0">
-                      <div className="truncate text-xs opacity-75">
-                        {d.description}
+                    <button
+                      type="button"
+                      disabled={!hasDetails}
+                      onClick={() => {
+                        if (!hasDetails) return;
+                        setExpandedDayDate((prev) =>
+                          prev === d.date ? null : d.date,
+                        );
+                      }}
+                      className="grid h-15 w-full grid-cols-[60px_40px_76px_1fr_20px] items-center gap-2.5 px-3 text-left disabled:cursor-default"
+                    >
+                      <div className="min-w-0" title={d.date}>
+                        <div className="text-sm leading-tight font-semibold">
+                          {getDayLabel(d.date, idx)}
+                        </div>
+                        <div className="mt-0.5 text-[11px] leading-tight opacity-55 tabular-nums">
+                          {shortDate}
+                        </div>
                       </div>
-                      {d.precipitationProbabilityMax !== undefined &&
-                        d.precipitationProbabilityMax >= 10 && (
+                      <img
+                        src={getWeatherIconPath(d.condition, true)}
+                        alt={d.description}
+                        className="h-9 w-9 justify-self-center"
+                      />
+                      <div className="min-w-0">
+                        <div className="truncate text-xs opacity-80">
+                          {d.description}
+                        </div>
+                        {d.precipitationProbabilityMax !== undefined &&
+                          d.precipitationProbabilityMax >= 10 && (
+                            <div
+                              className={`inline-flex items-center gap-0.5 text-[10px] font-medium ${
+                                isLightText ? "text-sky-200" : "text-sky-700"
+                              }`}
+                            >
+                              <Droplets className="h-2.5 w-2.5" />
+                              {d.precipitationProbabilityMax}%
+                            </div>
+                          )}
+                      </div>
+                      <div className="flex items-center justify-end gap-3">
+                        <span className="w-10 text-right text-sm font-semibold opacity-60 tabular-nums">
+                          {formatTemperature(d.minTempCelsius, tempUnit)}
+                        </span>
+                        <div
+                          className="relative h-2 w-24 overflow-hidden rounded-full bg-current/15 sm:w-44"
+                          title={formatTemperatureRange(
+                            d.minTempCelsius,
+                            d.maxTempCelsius,
+                            tempUnit,
+                          )}
+                        >
                           <div
-                            className={`inline-flex items-center gap-0.5 text-[10px] font-medium ${
-                              isLightText ? "text-sky-200" : "text-sky-700"
-                            }`}
-                          >
-                            <Droplets className="h-2.5 w-2.5" />
-                            {d.precipitationProbabilityMax}%
-                          </div>
-                        )}
-                    </div>
-                    <div className="flex items-center justify-end gap-3">
-                      <span className="w-10 text-right text-sm font-semibold opacity-60">
-                        {formatTemperature(d.minTempCelsius, tempUnit)}
-                      </span>
+                            className="animate-bar-grow absolute top-0 bottom-0 rounded-full"
+                            style={{
+                              left: `${startPct}%`,
+                              width: `${Math.min(spanPct, 100 - startPct)}%`,
+                              animationDelay: `${idx * 50}ms`,
+                              background: `linear-gradient(90deg, ${getTemperatureColor(
+                                d.minTempCelsius,
+                              )}, ${getTemperatureColor(d.maxTempCelsius)})`,
+                            }}
+                          />
+                          {idx === 0 && current && (
+                            <span
+                              className="absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-slate-900 bg-white"
+                              style={{ left: `${currentDotPct}%` }}
+                            />
+                          )}
+                        </div>
+                        <span className="w-10 text-left text-sm font-semibold tabular-nums">
+                          {formatTemperature(d.maxTempCelsius, tempUnit)}
+                        </span>
+                      </div>
+                      {hasDetails ? (
+                        <ChevronDown
+                          className={`h-3.5 w-3.5 justify-self-end transition-transform duration-200 ${
+                            expanded ? "rotate-180 opacity-95" : "opacity-55"
+                          }`}
+                        />
+                      ) : (
+                        <span />
+                      )}
+                    </button>
+
+                    {expanded && (
                       <div
-                        className="relative h-2 w-24 overflow-hidden rounded-full bg-current/15 sm:w-44"
-                        title={formatTemperatureRange(
-                          d.minTempCelsius,
-                          d.maxTempCelsius,
-                          tempUnit,
-                        )}
+                        className={`animate-fade-up border-t px-4 py-3.5 text-xs ${
+                          isLightText
+                            ? "border-white/12"
+                            : "border-slate-900/10"
+                        }`}
                       >
                         <div
-                          className="animate-bar-grow absolute top-0 bottom-0 rounded-full"
-                          style={{
-                            left: `${startPct}%`,
-                            width: `${Math.min(spanPct, 100 - startPct)}%`,
-                            animationDelay: `${idx * 50}ms`,
-                            background: `linear-gradient(90deg, ${getTemperatureColor(
-                              d.minTempCelsius,
-                            )}, ${getTemperatureColor(d.maxTempCelsius)})`,
-                          }}
-                        />
-                        {idx === 0 && current && (
-                          <span
-                            className="absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-slate-900 bg-white"
-                            style={{ left: `${currentDotPct}%` }}
-                          />
-                        )}
-                      </div>
-                      <span className="w-10 text-left text-sm font-semibold">
-                        {formatTemperature(d.maxTempCelsius, tempUnit)}
-                      </span>
-                    </div>
-                    <ChevronDown
-                      className={`h-3.5 w-3.5 justify-self-end opacity-55 transition-transform duration-150 ${
-                        expanded ? "rotate-180" : ""
-                      }`}
-                    />
-                  </button>
+                          className={
+                            hasSolar && otherMetrics.length === 1
+                              ? "grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:items-center sm:gap-0"
+                              : `flex flex-col gap-3.5 ${
+                                  hasSolar && otherMetrics.length > 1
+                                    ? "sm:flex-row sm:items-center sm:gap-0"
+                                    : ""
+                                }`
+                          }
+                        >
+                          {hasSolar && (
+                            <div
+                              className={`flex items-center gap-3.5 ${
+                                otherMetrics.length === 1
+                                  ? "sm:pr-6"
+                                  : otherMetrics.length > 1
+                                    ? "sm:w-[240px] sm:shrink-0 sm:pr-5"
+                                    : ""
+                              }`}
+                            >
+                              <svg
+                                className="h-9 w-16 shrink-0 overflow-visible"
+                                viewBox="0 0 64 34"
+                                fill="none"
+                                aria-hidden="true"
+                              >
+                                <line
+                                  x1="2"
+                                  y1="26"
+                                  x2="62"
+                                  y2="26"
+                                  stroke="currentColor"
+                                  strokeOpacity="0.26"
+                                  strokeWidth="1"
+                                  strokeDasharray="2.5 2.5"
+                                />
+                                <path
+                                  d="M6 26 Q32 -2 58 26"
+                                  stroke={isLightText ? "#fcd34d" : "#d97706"}
+                                  strokeWidth="2"
+                                  strokeLinecap="round"
+                                  fill="none"
+                                />
+                                <circle
+                                  cx="6"
+                                  cy="26"
+                                  r="2"
+                                  fill={isLightText ? "#fcd34d" : "#d97706"}
+                                />
+                                <circle
+                                  cx="58"
+                                  cy="26"
+                                  r="2"
+                                  fill={isLightText ? "#fb923c" : "#ea580c"}
+                                />
+                                {todaySunCoords && (
+                                  <circle
+                                    cx={todaySunCoords.x}
+                                    cy={todaySunCoords.y}
+                                    r="3"
+                                    fill={isLightText ? "#fef08a" : "#fbbf24"}
+                                    stroke={isLightText ? "#f59e0b" : "#b45309"}
+                                    strokeWidth="1.2"
+                                  />
+                                )}
+                              </svg>
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center justify-between gap-2 opacity-70">
+                                  <span>
+                                    {t(isZh, "日出 / 日落", "Sunrise / Sunset")}
+                                  </span>
+                                  {daylightLabel && (
+                                    <span className="truncate text-[11px] opacity-90">
+                                      {daylightLabel}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="mt-1 text-[13px] font-semibold tabular-nums">
+                                  {d.sunrise} — {d.sunset}
+                                </div>
+                              </div>
+                            </div>
+                          )}
 
-                  {expanded && (
-                    <div
-                      className={`animate-fade-up mb-3 grid grid-cols-2 gap-3 rounded-xl border px-4 py-3 text-xs sm:grid-cols-4 ${
-                        isLightText
-                          ? "border-white/12 bg-black/20"
-                          : "border-slate-900/10 bg-white/60"
-                      }`}
-                    >
-                      {d.sunrise && d.sunset && (
-                        <div>
-                          <div className="opacity-65">
-                            {t(isZh, "日出 / 日落", "Sunrise / Sunset")}
-                          </div>
-                          <div className="mt-0.5 font-semibold">
-                            {d.sunrise} · {d.sunset}
-                          </div>
+                          {otherMetrics.length > 0 && (
+                            <div
+                              className={`grid flex-1 gap-x-5 gap-y-3 ${
+                                otherMetrics.length === 1
+                                  ? "grid-cols-1"
+                                  : otherMetrics.length === 2
+                                    ? "grid-cols-2"
+                                    : otherMetrics.length === 3
+                                      ? "grid-cols-2 sm:grid-cols-3"
+                                      : "grid-cols-2 lg:grid-cols-4"
+                              } ${
+                                hasSolar
+                                  ? otherMetrics.length === 1
+                                    ? isLightText
+                                      ? "border-t border-white/10 pt-3 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-6"
+                                      : "border-t border-slate-900/10 pt-3 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-6"
+                                    : isLightText
+                                      ? "border-t border-white/10 pt-3 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-5"
+                                      : "border-t border-slate-900/10 pt-3 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-5"
+                                  : ""
+                              }`}
+                            >
+                              {otherMetrics.map((item) => (
+                                <div key={item.key} className="min-w-0">
+                                  <div className="flex items-center gap-1.5 opacity-70">
+                                    {item.icon}
+                                    <span className="truncate">{item.label}</span>
+                                  </div>
+                                  <div className="mt-1 truncate text-[13px] font-semibold tabular-nums">
+                                    {item.value}
+                                  </div>
+                                  {item.bar && (
+                                    <div
+                                      className={`mt-1.5 h-1.5 w-full overflow-hidden rounded-full ${
+                                        isLightText
+                                          ? "bg-white/15"
+                                          : "bg-slate-900/10"
+                                      }`}
+                                    >
+                                      <div
+                                        className="h-full rounded-full transition-all duration-300"
+                                        style={{
+                                          width: `${item.bar.pct}%`,
+                                          background: item.bar.background,
+                                        }}
+                                      />
+                                    </div>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          )}
                         </div>
-                      )}
-                      {(d.precipitationProbabilityMax !== undefined ||
-                        d.precipitationMmSum !== undefined) && (
-                        <div>
-                          <div className="opacity-65">
-                            {t(isZh, "降水预报", "Precipitation")}
-                          </div>
-                          <div className="mt-0.5 font-semibold">
-                            {[
-                              d.precipitationProbabilityMax !== undefined
-                                ? `${d.precipitationProbabilityMax}%`
-                                : undefined,
-                              d.precipitationMmSum !== undefined
-                                ? formatPrecipitation(
-                                    d.precipitationMmSum,
-                                    precipUnit,
-                                  )
-                                : undefined,
-                            ]
-                              .filter(Boolean)
-                              .join(" · ")}
-                          </div>
-                        </div>
-                      )}
-                      {d.uvIndexMax !== undefined && (
-                        <div>
-                          <div className="opacity-65">
-                            {t(isZh, "最高紫外线", "Max UV")}
-                          </div>
-                          <div className="mt-0.5 font-semibold">
-                            {formatUvIndex(d.uvIndexMax, isZh)}
-                          </div>
-                        </div>
-                      )}
-                      {d.windSpeedMaxKmh !== undefined && (
-                        <div>
-                          <div className="opacity-65">
-                            {t(isZh, "最大风力", "Max wind")}
-                          </div>
-                          <div className="mt-0.5 font-semibold">
-                            {[
-                              formatWindDirection(d.windDirectionDegrees, isZh),
-                              formatWindSpeed(
-                                d.windSpeedMaxKmh,
-                                windUnit,
-                                isZh,
-                              ),
-                            ]
-                              .filter(Boolean)
-                              .join(" · ")}
-                          </div>
-                        </div>
-                      )}
-                      {d.humidityPercent !== undefined && (
-                        <div>
-                          <div className="opacity-65">
-                            {t(isZh, "相对湿度", "Humidity")}
-                          </div>
-                          <div className="mt-0.5 font-semibold">
-                            {d.humidityPercent}%
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
+                      </div>
+                    )}
+                  </div>
                 </div>
               );
             })}
@@ -1232,14 +1627,6 @@ export function HomePage({
             : t(isZh, "天气数据：Open-Meteo", "Weather data: Open-Meteo")}
         </a>
       </div>
-
-      {radarOpen && (
-        <RadarMapModal
-          location={location}
-          isZh={isZh}
-          onClose={() => setRadarOpen(false)}
-        />
-      )}
     </div>
   );
 }
