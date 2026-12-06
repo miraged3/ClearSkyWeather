@@ -2,7 +2,7 @@
 
 生效日期：2026 年 7 月 24 日
 
-最后更新：2026 年 7 月 24 日
+最后更新：2026 年 12 月 6 日
 
 运营者与发布者：Mirage
 
@@ -12,41 +12,41 @@
 
 本应用无需注册账户，不包含广告，也未集成由 Mirage 运营的分析、用户画像或遥测服务。Mirage 不运营用于接收本应用用户数据的服务器，不出售或出租用户信息。
 
-为了提供城市搜索、定位天气、天气预报、空气质量和天气预警等功能，本应用会从用户设备直接连接第三方天气及地理服务。相关服务可能收到搜索关键词、地理坐标、语言设置、IP 地址及完成请求所必需的技术信息。
+为了提供城市搜索、定位天气、天气预报、空气质量、个人气象站实测与天气预警等功能，本应用会从用户设备直接连接第三方天气及地理服务。相关服务可能收到搜索关键词、地理坐标、语言设置、IP 地址及完成请求所必需的技术信息。
 
 ## 2. 本应用处理的信息
 
 ### 2.1 手动选择的城市
 
-当用户搜索城市时，本应用会将用户输入的城市关键词和应用语言发送给当前选择的天气服务，以返回匹配地点。用户选择的城市名称、坐标、时区和默认城市状态会保存在设备上的应用专属本地数据库中。
+当用户搜索城市时，本应用会将用户输入的城市关键词和应用语言发送给当前选择的天气服务，以返回匹配地点。用户选择的城市名称、坐标、时区、可选的个人气象站绑定信息及当前城市状态会保存在设备上的应用专属本地存储中。
 
 ### 2.2 设备位置
 
-本应用仅在用户选择“使用当前位置”并由 Windows 授予位置权限后访问设备位置。获取的位置会用于：
+本应用仅在用户主动触发定位（如点击“定位”或在当前位置页面刷新）并由系统授予位置权限后，通过 Windows 位置服务访问设备坐标。若用户未开启或拒绝位置权限，本应用不会回退至第三方 IP 定位服务，而会在界面提示用户开启位置权限或手动搜索城市。获取的坐标仅用于：
 
-- 通过 BigDataCloud 将坐标解析为城市或地区名称；
-- 向当前选择的天气服务请求该位置的天气、空气质量和天气预警；
+- 通过 BigDataCloud（备用：OpenStreetMap Nominatim）将坐标解析为城市或地区名称；
+- 向当前选择的天气服务（或用户主动触发时的个人气象站发现接口）请求该位置的天气、空气质量与预警信息；
 - 在设备本地保存当前地点，以便恢复城市选择和显示缓存。
 
-选择当前位置作为当前城市后，本应用可能在后续天气刷新时再次获取设备位置，以更新当地天气。用户可以改用手动选择的城市，或在 Windows 的位置隐私设置中撤销本应用的位置权限。
+用户可随时改用手动选择的城市，或在 Windows 的位置隐私设置中撤销本应用的位置权限。
 
-### 2.3 天气数据与通知
+### 2.3 天气数据、缓存与通知
 
-本应用会在设备本地缓存天气实况、预报、空气质量、天气预警、数据来源以及已通知的预警标识，用于提高启动速度、支持短时离线显示并避免重复通知。
+本应用会在设备本地缓存天气实况、预报、空气质量、天气预警与数据来源信息，缓存按服务商、地点、语言及绑定站点区分，默认有效期为 10 分钟，用于提高启动与切换速度并支持断网兜底显示。
 
-天气预警通知默认关闭。用户开启该功能后，本应用可以注册 Windows 后台任务，定期向当前天气服务查询默认城市的预警，并通过 Windows 通知显示结果。用户可随时在本应用设置中关闭天气预警通知。
+气象预警通知默认关闭。用户在设置中开启该功能后，本应用会在后台定时刷新或更新天气获取新预警时，记录已通知的预警标识（避免重复打扰）并通过 Windows 系统通知展示预警内容。用户可随时在设置中关闭预警通知。
 
 ### 2.4 应用设置
 
-本应用会在设备本地保存应用语言、温度单位、主题、背景模式、启动刷新设置、天气服务选择、通知开关、窗口大小和位置等偏好。
+本应用会在设备本地保存应用语言、温度/气压/风速/降水量单位、主题模式、预报视图模式、背景动画开关、启动刷新设置、预警通知开关、最小化到托盘偏好、窗口大小与位置、开机自启状态以及天气服务选择。
 
-### 2.5 和风天气凭据
+### 2.5 第三方服务凭据（和风天气 / Weather Underground）
 
-如果用户主动启用可选的和风天气服务，本应用会保存用户提供的 API Host，并将 API Key 存入 Windows 凭据保险箱（PasswordVault）。API Key 仅用于向用户配置的和风天气 HTTPS 服务地址进行身份验证。用户可在设置中清空 API Key 并保存，以移除该凭据。
+如果用户主动配置可选的和风天气（QWeather）或 Weather Underground 个人气象站（PWS）服务，本应用会在本地保存用户提供的和风 API Host，并将和风天气 API Key 与 Weather Underground API Key 存入 **Windows 凭据管理器（Credential Manager）**。这些凭据仅用于向用户配置的服务端进行身份验证。用户可在设置中清空对应密钥，以从凭据管理器中删除。
 
 ### 2.6 自定义背景图片
 
-本应用只访问用户通过系统文件选择器主动选择的图片。裁切后的图片副本保存在应用专属本地目录中，仅用于显示应用背景，不会由本应用上传给 Mirage 或天气服务。用户可以使用“恢复默认”删除该副本。
+本应用只访问用户通过系统文件选择器主动选择的图片。裁切后的图片副本保存在设备本地的应用专属 IndexedDB 存储中，仅用于显示应用背景，不会由本应用上传给 Mirage 或任何第三方服务。用户可以使用“恢复默认”删除该副本。
 
 ### 2.7 网络技术信息
 
@@ -57,9 +57,13 @@
 本应用可能将信息直接发送给以下服务：
 
 - **Open-Meteo**（默认天气服务）：接收城市搜索关键词，或地点坐标和请求参数，用于提供地理搜索、天气预报和空气质量信息。隐私与条款：<https://open-meteo.com/en/terms>
-- **BigDataCloud**：在使用设备位置时接收地理坐标和语言参数，用于将坐标解析为城市或地区名称。隐私政策：<https://www.bigdatacloud.com/privacy-and-cookie-policy>
-- **和风天气 / QWeather**（用户主动启用时）：接收城市搜索关键词，或地点坐标、语言参数及 API Key，用于提供地理搜索、天气、空气质量和天气预警。条款与隐私：<https://dev.qweather.com/docs/terms/tos/>
-- **Microsoft Windows 与 Microsoft Store**：提供应用分发、位置权限、凭据保险箱、后台任务及系统通知等平台能力。Microsoft 对其独立收集的信息按照其隐私声明处理：<https://privacy.microsoft.com/privacystatement>
+- **BigDataCloud**（默认反向地理编码）：在使用设备位置时接收地理坐标和语言参数，用于将坐标解析为城市或地区名称。隐私政策：<https://www.bigdatacloud.com/privacy-and-cookie-policy>
+- **OpenStreetMap Nominatim & Map Tiles**（备用反向地理编码与降水雷达底图瓦片）：仅当 BigDataCloud 不可用时用于解析地名，或仅在用户主动打开“降水雷达”窗口时按坐标加载地图瓦片。隐私政策：<https://osmfoundation.org/wiki/Privacy_Policy>
+- **RainViewer**（仅在用户主动打开“降水雷达”窗口时）：接收地图视野瓦片坐标，用于加载实时降水雷达回波图层。官网：<https://www.rainviewer.com/>
+- **GitHub Releases API**（仅在用户主动点击“检查更新”时）：用于比对应用最新公开版本。隐私声明：<https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement>
+- **和风天气 / QWeather**（仅在用户主动启用并填写凭据时）：接收城市搜索关键词，或地点坐标 / 城市 ID、语言参数及 API Key，用于提供地理搜索、天气、空气质量和天气预警。条款与隐私：<https://dev.qweather.com/docs/terms/tos/>
+- **Weather Underground / The Weather Company**（仅在用户主动填写 PWS API Key 并查询或绑定气象站时）：接收地点坐标或气象站 ID 及 API Key，用于发现附近个人气象站及读取实测数据。隐私政策：<https://www.wunderground.com/privacy-policy>
+- **Microsoft Windows 与 Microsoft Store**：提供应用分发、位置权限、系统凭据管理器及桌面集成能力。Microsoft 对其独立收集的信息按照其隐私声明处理：<https://privacy.microsoft.com/privacystatement>
 
 第三方服务可能在用户所在国家或地区以外处理信息。其数据保存期限、安全措施和用户权利请求由各自政策决定。请在使用相关功能前阅读对应政策。
 
@@ -67,9 +71,9 @@
 
 ## 4. 本地存储、保存期限与安全
 
-本应用管理的数据主要保存在 Windows 提供的应用专属本地存储中；和风天气 API Key 保存在 Windows 凭据保险箱中。与第三方服务的连接要求使用 HTTPS。本应用采取与其性质相适应的措施保护本地数据，但任何存储或传输方式都无法保证绝对安全。
+本应用管理的城市列表、偏好与天气缓存保存在应用专属本地存储（WebView2 `localStorage` 与 `IndexedDB`）中；和风天气与 Weather Underground API Key 保存在 Windows 凭据管理器中。与第三方服务的连接均要求使用 HTTPS。本应用采取与其性质相适应的措施保护本地数据，但任何存储或传输方式都无法保证绝对安全。
 
-本地城市、设置、缓存、通知记录和自定义背景通常会保留至被用户删除、被新数据替换、应用数据被 Windows 重置，或应用被卸载。缓存过期后不再被视为最新数据，但数据库记录可能继续保留到后续更新、重置或卸载。
+本地城市、设置、缓存和自定义背景通常会保留至被用户删除、被新数据替换、应用数据被系统清除，或应用被卸载。
 
 第三方服务可能根据各自政策保存请求日志。例如，Open-Meteo 当前声明其免费 API 的故障排查日志可能包含 IP 地址或地理坐标，并在 90 天后删除；该期限可能由 Open-Meteo 更新，请以其最新政策为准。
 
@@ -79,8 +83,7 @@
 
 - 拒绝或在 Windows 设置中撤销位置权限，并继续通过手动搜索城市使用本应用；
 - 在城市页面移除已保存的城市或设备定位记录；
-- 在设置中关闭天气预警通知，从而注销本应用注册的后台预警任务；
-- 清空并保存和风天气 API Key；
+- 在设置中清空和风天气或 Weather Underground API Key，以将其从凭据管理器删除；
 - 恢复默认背景，以删除本地自定义背景副本；
 - 通过 Windows 的应用设置重置或卸载本应用，以清除本应用管理的本地数据。
 
@@ -108,7 +111,7 @@
 
 Effective date: July 24, 2026
 
-Last updated: July 24, 2026
+Last updated: December 6, 2026
 
 Operator and publisher: Mirage
 
@@ -118,41 +121,41 @@ This Privacy Policy applies to the Windows application ClearSky Weather (the “
 
 The App does not require an account, contains no advertising, and does not integrate analytics, profiling, or telemetry services operated by Mirage. Mirage does not operate a server that receives App user data and does not sell or rent user information.
 
-To provide city search, location-based weather, forecasts, air quality, and weather alerts, the App connects directly from the user's device to third-party weather and geolocation services. Those services may receive search terms, geographic coordinates, language preferences, IP addresses, and technical information necessary to complete a request.
+To provide city search, location-based weather, forecasts, air quality, personal weather station observations, and weather alerts, the App connects directly from the user's device to third-party weather and geolocation services. Those services may receive search terms, geographic coordinates, language preferences, IP addresses, and technical information necessary to complete a request.
 
 ### 2. Information processed by the App
 
 #### 2.1 Manually selected cities
 
-When a user searches for a city, the App sends the entered search term and App language to the selected weather service. The selected city name, coordinates, time zone, and default-city status are stored in the App's local database on the device.
+When a user searches for a city, the App sends the entered search term and App language to the selected weather service. The selected city name, coordinates, time zone, optional personal weather station binding, and active-city state are stored in the App's local storage on the device.
 
 #### 2.2 Device location
 
-The App accesses device location only after the user selects “Use current location” and Windows grants location permission. The location is used to:
+The App accesses device coordinates via Windows location services only when the user actively requests location (such as clicking “Locate” or refreshing while a device-location entry is active) and location permission is granted by the OS. If permission is denied or unavailable, the App does not fall back to third-party IP geolocation; instead, it informs the user that location permission is disabled so they can enable it or search manually. When obtained, coordinates are used only to:
 
-- ask BigDataCloud to resolve coordinates into a city or locality name;
-- request weather, air-quality, and weather-alert information for that location from the selected weather service; and
+- ask BigDataCloud (with OpenStreetMap Nominatim as fallback) to resolve coordinates into a city or locality name;
+- request weather, air-quality, and alert information for that location from the selected weather service (or nearby PWS stations when explicitly requested); and
 - store the current location locally to restore the city selection and display cached information.
 
-After current location is selected as the current city, the App may access location again during later weather refreshes to keep local weather current. Users can switch to a manually selected city or revoke the App's location permission in Windows privacy settings.
+Users can switch to a manually selected city or revoke location permission in Windows privacy settings at any time.
 
-#### 2.3 Weather data and notifications
+#### 2.3 Weather data, cache, and notifications
 
-The App locally caches current conditions, forecasts, air quality, weather alerts, attribution information, and identifiers of alerts already shown. This improves startup time, supports limited offline display, and avoids duplicate notifications.
+The App locally caches current conditions, forecasts, air quality, weather alerts, and provider metadata by provider, location, language, and bound PWS station for 10 minutes to improve responsiveness and provide offline fallback.
 
-Weather-alert notifications are off by default. If enabled, the App may register a Windows background task that periodically checks the selected weather service for alerts affecting the default city and displays results through Windows notifications. Users can disable weather-alert notifications in the App at any time.
+Weather-alert notifications are off by default. When enabled by the user in Settings, the App tracks identifiers of alerts already shown locally (to avoid duplicates) and displays Windows notifications when new alerts are retrieved during refreshes or background polling. Users can disable alert notifications at any time.
 
 #### 2.4 App preferences
 
-The App locally stores preferences such as language, temperature unit, theme, background mode, startup refresh behavior, selected weather service, notification setting, and window size and position.
+The App locally stores preferences such as language, temperature/pressure/wind/precipitation units, theme mode, forecast view mode, weather animation toggle, startup refresh behavior, alert notification toggle, minimize-to-tray preference, window size and position, autostart preference, and selected weather service.
 
-#### 2.5 QWeather credentials
+#### 2.5 Third-party credentials (QWeather / Weather Underground)
 
-If the user enables the optional QWeather service, the App saves the provided API Host and stores the API Key in Windows PasswordVault. The API Key is used only to authenticate requests to the user-configured QWeather HTTPS service address. Users can remove it by clearing the API Key and saving the settings.
+If the user enables the optional QWeather service or Weather Underground PWS integration, the App saves the provided QWeather API Host locally and stores the QWeather API Key and Weather Underground API Key in **Windows Credential Manager**. These credentials are used solely to authenticate requests to those user-configured services. Users can remove them at any time by clearing the corresponding key in Settings.
 
 #### 2.6 Custom background images
 
-The App accesses only an image the user actively selects through the system file picker. A cropped copy is stored in the App's local folder and is used only as the App background. The App does not upload this image to Mirage or weather services. Users can delete the copy with “Reset.”
+The App accesses only an image the user actively selects through the system file picker. A cropped copy is stored locally in the App's IndexedDB storage and is used only as the App background. The App does not upload this image to Mirage or any third party. Users can delete the copy with “Reset.”
 
 #### 2.7 Network technical information
 
@@ -163,9 +166,13 @@ When third-party services receive network requests, they normally receive techni
 The App may send information directly to:
 
 - **Open-Meteo** (default weather service): city search terms, or location coordinates and request parameters, to provide location search, weather forecasts, and air-quality information. Terms and privacy: <https://open-meteo.com/en/terms>
-- **BigDataCloud**: geographic coordinates and language parameters when device location is used, to resolve coordinates into a city or locality. Privacy policy: <https://www.bigdatacloud.com/privacy-and-cookie-policy>
-- **QWeather** (only when enabled by the user): city search terms, or location coordinates, language parameters, and the API Key, to provide location search, weather, air quality, and weather alerts. Terms and privacy: <https://dev.qweather.com/en/docs/terms/tos/>
-- **Microsoft Windows and Microsoft Store**: platform functions such as App distribution, location permission, PasswordVault, background tasks, and system notifications. Microsoft independently processes information under its privacy statement: <https://privacy.microsoft.com/privacystatement>
+- **BigDataCloud** (primary reverse geocoding): geographic coordinates and language parameters when device location is used, to resolve coordinates into a city or locality. Privacy policy: <https://www.bigdatacloud.com/privacy-and-cookie-policy>
+- **OpenStreetMap Nominatim & Map Tiles** (fallback reverse geocoding and radar map tiles): coordinates and language parameters only if BigDataCloud is unavailable, or map tile coordinates only when the user actively opens the Precipitation Radar window. Privacy policy: <https://osmfoundation.org/wiki/Privacy_Policy>
+- **RainViewer** (only when the user opens the Precipitation Radar window): tile coordinates to display live precipitation radar layers. Website: <https://www.rainviewer.com/>
+- **GitHub Releases API** (only when the user clicks “Check for updates”): retrieves the latest public release metadata. Privacy statement: <https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement>
+- **QWeather** (only when configured by the user): city search terms, or location coordinates / city ID, language parameters, and the API Key, to provide location search, weather, air quality, and weather alerts. Terms and privacy: <https://dev.qweather.com/en/docs/terms/tos/>
+- **Weather Underground / The Weather Company** (only when the user provides a PWS API Key and looks up or binds a station): coordinates or station ID and the API Key, to discover nearby stations and retrieve PWS observations. Privacy policy: <https://www.wunderground.com/privacy-policy>
+- **Microsoft Windows and Microsoft Store**: platform functions such as App distribution, location permission, Credential Manager, and desktop integration. Microsoft independently processes information under its privacy statement: <https://privacy.microsoft.com/privacystatement>
 
 Third-party services may process information outside the user's country or region. Their own policies govern retention, security practices, and data-subject requests. Users should review the relevant policy before using those features.
 
@@ -173,9 +180,9 @@ Except for services necessary to perform functions requested by the user, Mirage
 
 ### 4. Local storage, retention, and security
 
-Data managed by the App is primarily stored in Windows application-specific local storage. The QWeather API Key is stored in Windows PasswordVault. Connections to third-party services are required to use HTTPS. The App uses safeguards appropriate to the nature of the information, but no method of storage or transmission can be guaranteed completely secure.
+Data managed by the App is stored in application-specific local storage (WebView2 `localStorage` and `IndexedDB`). QWeather and Weather Underground API Keys are stored in Windows Credential Manager. Connections to third-party services require HTTPS. The App uses safeguards appropriate to the nature of the information, but no method of storage or transmission can be guaranteed completely secure.
 
-Local cities, settings, caches, notification records, and custom backgrounds are generally retained until deleted by the user, replaced by newer data, reset through Windows, or removed when the App is uninstalled. Expired cache entries are no longer treated as current, but database records may remain until a later update, reset, or uninstall.
+Local cities, settings, caches, and custom backgrounds are generally retained until deleted by the user, replaced by newer data, reset through Windows, or removed when the App is uninstalled.
 
 Third-party services may retain request logs under their own policies. For example, Open-Meteo currently states that troubleshooting logs for its free API may contain IP addresses or geographic coordinates and are deleted after 90 days. Open-Meteo may update that period; its latest policy controls.
 
@@ -185,8 +192,7 @@ Users can:
 
 - deny or revoke location permission in Windows settings and continue using manually searched cities;
 - remove saved cities or the saved device-location entry from the Cities page;
-- turn off weather-alert notifications, which unregisters the App's background alert task;
-- clear and save the QWeather API Key;
+- clear the QWeather or Weather Underground API Key in Settings to remove it from Credential Manager;
 - reset the background to delete the local custom-background copy; and
 - reset or uninstall the App through Windows settings to clear local data managed by the App.
 

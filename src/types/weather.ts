@@ -26,6 +26,9 @@ export type WeatherAlertSeverity =
 
 export type TemperatureUnit = "celsius" | "fahrenheit";
 export type PressureUnit = "hpa" | "inhg" | "both";
+export type WindSpeedUnit = "kmh" | "ms" | "mph" | "bft";
+export type PrecipitationUnit = "mm" | "in";
+export type AqiStandardPreference = "auto" | "us" | "cn";
 export type DailyViewMode = "list" | "chart";
 export type AppLanguage = "system" | "zh-CN" | "en-US";
 export type AppTheme = "system" | "light" | "dark";
@@ -39,6 +42,7 @@ export interface WeatherLocation {
   administrativeArea?: string;
   country?: string;
   isDeviceLocation?: boolean;
+  providerLocationId?: string;
   pwsStationId?: string;
   pwsStationName?: string;
 }
@@ -70,10 +74,14 @@ export interface CurrentWeather {
   description: string;
   windDirectionDegrees?: number;
   windSpeedKmh?: number;
+  windGustKmh?: number;
   precipitationMm?: number;
+  precipitationProbability?: number;
   pressureHpa?: number;
   cloudCoverPercent?: number;
   dewPointCelsius?: number;
+  visibilityKm?: number;
+  uvIndex?: number;
 }
 
 export interface HourlyForecast {
@@ -81,6 +89,13 @@ export interface HourlyForecast {
   temperatureCelsius: number;
   condition: WeatherCondition;
   description: string;
+  precipitationProbability?: number;
+}
+
+export interface MinutelyPrecipitationPoint {
+  time: string;
+  precipitationMm: number;
+  type?: "rain" | "snow";
 }
 
 export interface DailyForecast {
@@ -91,21 +106,40 @@ export interface DailyForecast {
   description: string;
   sunrise?: string;
   sunset?: string;
+  precipitationProbabilityMax?: number;
+  precipitationMmSum?: number;
+  uvIndexMax?: number;
+  windSpeedMaxKmh?: number;
+  windDirectionDegrees?: number;
+  humidityPercent?: number;
+  pressureHpa?: number;
 }
 
 export interface AirQuality {
   aqi: number;
+  standard?: "us" | "cn";
+  usAqi?: number;
+  cnAqi?: number;
   pm25?: number;
   pm10?: number;
+  o3?: number;
+  no2?: number;
+  so2?: number;
+  coMgM3?: number;
 }
 
 export interface WeatherSnapshot {
   providerId: WeatherProviderId;
   location: WeatherLocation;
   fetchedAt: string;
+  timeZoneId?: string;
+  utcOffsetSeconds?: number;
   current: CurrentWeather;
   hourly: HourlyForecast[];
   daily: DailyForecast[];
+  minutely?: MinutelyPrecipitationPoint[];
+  minutelyIntervalMinutes?: 5 | 15;
+  minutelySummary?: string;
   airQuality?: AirQuality;
   alerts?: WeatherAlert[];
   pwsStation?: PwsStationInfo;
@@ -114,11 +148,15 @@ export interface WeatherSnapshot {
 export interface AppPreferences {
   temperatureUnit: TemperatureUnit;
   pressureUnit: PressureUnit;
+  windSpeedUnit: WindSpeedUnit;
+  precipitationUnit: PrecipitationUnit;
+  aqiStandard: AqiStandardPreference;
   dailyView: DailyViewMode;
   language: AppLanguage;
   theme: AppTheme;
   refreshOnStartup: boolean;
   minimizeToTray: boolean;
+  alertNotificationsEnabled: boolean;
   weatherAnimationsEnabled: boolean;
   customBackgroundDataUrl?: string;
   providerId: WeatherProviderId;

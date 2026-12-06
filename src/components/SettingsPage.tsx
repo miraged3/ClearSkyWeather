@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { invoke } from "@tauri-apps/api/core";
 import {
+  Bell,
   Check,
   ChevronDown,
   ChevronRight,
@@ -12,25 +14,37 @@ import {
   Image as ImageIcon,
   Info,
   Minimize2,
+  Power,
   Radio,
   RefreshCw,
   RotateCcw,
   SlidersHorizontal,
   Sparkles,
+  SunMoon,
   Thermometer,
+  Umbrella,
   Upload,
+  Wind,
 } from "lucide-react";
 import type {
   AppLanguage,
   AppPreferences,
+  AppTheme,
+  PrecipitationUnit,
   PressureUnit,
   TemperatureUnit,
   WeatherProviderId,
+  WindSpeedUnit,
 } from "../types/weather";
 import { normalizeQWeatherHost } from "../services/qweather";
+import { requestNotificationAccess } from "../services/notifications";
 import { t } from "../i18n/strings";
 import { AboutPage } from "./AboutPage";
 import { BackgroundCropModal } from "./BackgroundCropModal";
+
+function isTauriRuntime(): boolean {
+  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+}
 
 interface SettingsPageProps {
   preferences: AppPreferences;
@@ -48,21 +62,68 @@ export function SettingsPage({
   onUpdatePreferences,
 }: SettingsPageProps) {
   const [pendingCropUrl, setPendingCropUrl] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [showApiKey, setShowApiKey] = useState(false);
   const [showPwsKey, setShowPwsKey] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
+  const [autostartEnabled, setAutostartEnabled] = useState(false);
+  const [autostartBusy, setAutostartBusy] = useState(false);
+  const inTauri = isTauriRuntime();
+
+  useEffect(() => {
+    if (!inTauri) return;
+    void invoke<boolean>("get_autostart_enabled")
+      .then((enabled) => setAutostartEnabled(Boolean(enabled)))
+      .catch(() => {});
+  }, [inTauri]);
+
+  const handleToggleAutostart = async (next: boolean) => {
+    if (!inTauri || autostartBusy) return;
+    setAutostartBusy(true);
+    try {
+      const actual = await invoke<boolean>("set_autostart_enabled", {
+        enabled: next,
+      });
+      setAutostartEnabled(Boolean(actual));
+    } catch {
+      // Ignore autostart toggle failure
+    } finally {
+      setAutostartBusy(false);
+    }
+  };
 
   const handleBackgroundUpload = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
+    setUploadError(null);
+    const MAX_BYTES = 15 * 1024 * 1024;
+    if (file.size > MAX_BYTES) {
+      setUploadError(
+        t(
+          isZh,
+          "图片文件过大，请选择 15 MB 以内的图片。",
+          "Image file is too large. Choose an image under 15 MB.",
+        ),
+      );
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === "string") {
         setPendingCropUrl(reader.result);
       }
     };
+    reader.onerror = () => {
+      setUploadError(
+        t(
+          isZh,
+          "无法读取所选图片，请更换文件重试。",
+          "Could not read the selected image.",
+        ),
+      );
+    };
     reader.readAsDataURL(file);
-    e.target.value = "";
   };
 
   const surfaceClass = isLightText
@@ -153,6 +214,42 @@ export function SettingsPage({
             ]}
           />
         </SettingItem>
+
+        <SettingItem
+          icon={<Wind className="h-4 w-4" />}
+          badgeClass={badgeClass}
+          label={t(isZh, "风速单位", "Wind speed unit")}
+        >
+          <SegmentedControl<WindSpeedUnit>
+            value={preferences.windSpeedUnit}
+            isLightText={isLightText}
+            onChange={(windSpeedUnit) => onUpdatePreferences({ windSpeedUnit })}
+            options={[
+              { value: "kmh", label: "km/h" },
+              { value: "ms", label: "m/s" },
+              { value: "mph", label: "mph" },
+              { value: "bft", label: t(isZh, "风级", "Bft") },
+            ]}
+          />
+        </SettingItem>
+
+        <SettingItem
+          icon={<Umbrella className="h-4 w-4" />}
+          badgeClass={badgeClass}
+          label={t(isZh, "降水量单位", "Precipitation unit")}
+        >
+          <SegmentedControl<PrecipitationUnit>
+            value={preferences.precipitationUnit}
+            isLightText={isLightText}
+            onChange={(precipitationUnit) =>
+              onUpdatePreferences({ precipitationUnit })
+            }
+            options={[
+              { value: "mm", label: "mm" },
+              { value: "in", label: "in" },
+            ]}
+          />
+        </SettingItem>
       </SettingsCard>
 
       {/* Appearance */}
@@ -161,6 +258,22 @@ export function SettingsPage({
         title={t(isZh, "外观与背景", "Appearance")}
         surfaceClass={surfaceClass}
       >
+        <SettingItem
+          icon={<SunMoon className="h-4 w-4" />}
+          badgeClass={badgeClass}
+          label={t(isZh, "主题模式", "Theme")}
+        >
+          <SegmentedControl<AppTheme>
+            value={preferences.theme}
+            isLightText={isLightText}
+            onChange={(theme) => onUpdatePreferences({ theme })}
+            options={[
+              { value: "system", label: t(isZh, "自适应", "Auto") },
+              { value: "light", label: t(isZh, "浅色", "Light") },
+              { value: "dark", label: t(isZh, "深色", "Dark") },
+            ]}
+          />
+        </SettingItem>
         <SettingItem
           icon={<ImageIcon className="h-4 w-4" />}
           badgeClass={badgeClass}
@@ -205,6 +318,9 @@ export function SettingsPage({
               </button>
             )}
           </div>
+          {uploadError && (
+            <p className="mt-2 text-[11px] text-amber-300">{uploadError}</p>
+          )}
         </SettingItem>
 
         <SettingItem
@@ -245,6 +361,32 @@ export function SettingsPage({
         </SettingItem>
 
         <SettingItem
+          icon={<Bell className="h-4 w-4" />}
+          badgeClass={badgeClass}
+          label={t(isZh, "气象预警通知", "Weather alert notifications")}
+          description={t(
+            isZh,
+            "获取当前城市新气象预警时发送系统通知（需和风天气）。",
+            "Send a system notification when new weather alerts arrive (QWeather).",
+          )}
+        >
+          <ToggleSwitch
+            checked={preferences.alertNotificationsEnabled}
+            isLightText={isLightText}
+            label={t(isZh, "气象预警通知", "Weather alert notifications")}
+            onChange={(enabled) => {
+              if (enabled) {
+                void requestNotificationAccess().then((granted) => {
+                  onUpdatePreferences({ alertNotificationsEnabled: granted });
+                });
+              } else {
+                onUpdatePreferences({ alertNotificationsEnabled: false });
+              }
+            }}
+          />
+        </SettingItem>
+
+        <SettingItem
           icon={<Minimize2 className="h-4 w-4" />}
           badgeClass={badgeClass}
           label={t(isZh, "关闭窗口时最小化到托盘", "Minimize to tray on close")}
@@ -262,6 +404,26 @@ export function SettingsPage({
             }
           />
         </SettingItem>
+
+        {inTauri && (
+          <SettingItem
+            icon={<Power className="h-4 w-4" />}
+            badgeClass={badgeClass}
+            label={t(isZh, "开机自动启动", "Launch at startup")}
+            description={t(
+              isZh,
+              "开机后静默启动并驻留系统托盘。",
+              "Start silently in the system tray when you sign in.",
+            )}
+          >
+            <ToggleSwitch
+              checked={autostartEnabled}
+              isLightText={isLightText}
+              label={t(isZh, "开机自动启动", "Launch at startup")}
+              onChange={(next) => void handleToggleAutostart(next)}
+            />
+          </SettingItem>
+        )}
       </SettingsCard>
 
       {/* Weather Service */}
@@ -318,8 +480,12 @@ export function SettingsPage({
                 <span
                   className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                     !activeProvider.requiresConfig || isQWeatherConfigured
-                      ? "bg-emerald-500/20 text-emerald-300"
-                      : "bg-amber-500/20 text-amber-300"
+                      ? isLightText
+                        ? "bg-emerald-500/20 text-emerald-300"
+                        : "bg-emerald-600/15 text-emerald-800"
+                      : isLightText
+                        ? "bg-amber-500/20 text-amber-300"
+                        : "bg-amber-600/15 text-amber-800"
                   }`}
                 >
                   {!activeProvider.requiresConfig
@@ -479,7 +645,7 @@ export function SettingsPage({
                 <span
                   className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${badgeClass}`}
                 >
-                  v0.1.1
+                  v{__APP_VERSION__}
                 </span>
               </div>
               <div className="mt-0.5 text-xs opacity-75">

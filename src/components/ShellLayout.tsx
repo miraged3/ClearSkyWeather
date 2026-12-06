@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CloudSun, MapPin, Menu, Minus, Settings, Square, X } from "lucide-react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { t } from "../i18n/strings";
@@ -25,11 +25,68 @@ export function ShellLayout({
   children,
 }: ShellLayoutProps) {
   const [paneOpen, setPaneOpen] = useState(false);
+  const [isMaximized, setIsMaximized] = useState(false);
+  const asideRef = useRef<HTMLElement>(null);
   const inTauri = isTauriRuntime();
+
+  useEffect(() => {
+    if (!inTauri) return;
+    let unlisten: (() => void) | undefined;
+    let disposed = false;
+
+    const syncMaximized = async () => {
+      try {
+        const win = getCurrentWindow();
+        const max = await win.isMaximized();
+        if (!disposed) setIsMaximized(max);
+        unlisten = await win.onResized(async () => {
+          try {
+            const next = await win.isMaximized();
+            if (!disposed) setIsMaximized(next);
+          } catch {
+            // Ignore resize check failure
+          }
+        });
+      } catch {
+        // Ignore outside Tauri runtime
+      }
+    };
+
+    void syncMaximized();
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, [inTauri]);
+
+  useEffect(() => {
+    if (!paneOpen) return;
+
+    const handleMouseDown = (e: MouseEvent) => {
+      if (asideRef.current && !asideRef.current.contains(e.target as Node)) {
+        setPaneOpen(false);
+      }
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setPaneOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleMouseDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleMouseDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [paneOpen]);
 
   const textTone = isLightText
     ? "text-white text-shadow-overlay"
     : "text-slate-900 text-shadow-overlay-dark";
+
+  const titleBtnHover = isLightText ? "hover:bg-white/10" : "hover:bg-slate-900/8";
 
   const handleWindowAction = async (action: "minimize" | "maximize" | "close") => {
     if (!inTauri) return;
@@ -43,10 +100,30 @@ export function ShellLayout({
     }
   };
 
+  const handleSelectTab = (tab: NavTab) => {
+    onNavigate(tab);
+    setPaneOpen(false);
+  };
+
   const navItems: Array<{ id: NavTab; label: string; icon: ReactNode }> = [
     { id: "home", label: t(isZh, "天气", "Weather"), icon: <CloudSun className="h-4 w-4" /> },
     { id: "cities", label: t(isZh, "城市", "Cities"), icon: <MapPin className="h-4 w-4" /> },
   ];
+
+  const asideSurface = paneOpen
+    ? isLightText
+      ? "w-40 border-white/18 bg-slate-950/42 backdrop-blur-xl shadow-2xl"
+      : "w-40 border-slate-900/12 bg-white/68 backdrop-blur-xl shadow-2xl"
+    : "w-[46px] border-transparent bg-transparent shadow-none";
+
+  const navBtnActive = isLightText ? "bg-white/16" : "bg-slate-900/10";
+  const navBtnHover = isLightText ? "hover:bg-white/10" : "hover:bg-slate-900/6";
+  const activePillColor = isLightText ? "bg-sky-300" : "bg-sky-600";
+  const dividerColor = paneOpen
+    ? isLightText
+      ? "border-white/12"
+      : "border-slate-900/10"
+    : "border-transparent";
 
   return (
     <div className={`relative z-10 flex h-screen flex-col overflow-hidden ${textTone}`}>
@@ -67,24 +144,49 @@ export function ShellLayout({
             <button
               type="button"
               onClick={() => void handleWindowAction("minimize")}
-              className="flex h-8 w-11 items-center justify-center transition-colors hover:bg-white/10"
-              aria-label="Minimize"
+              className={`flex h-8 w-11 items-center justify-center transition-colors ${titleBtnHover}`}
+              aria-label={t(isZh, "最小化", "Minimize")}
+              title={t(isZh, "最小化", "Minimize")}
             >
               <Minus className="h-3.5 w-3.5" />
             </button>
             <button
               type="button"
               onClick={() => void handleWindowAction("maximize")}
-              className="flex h-8 w-11 items-center justify-center transition-colors hover:bg-white/10"
-              aria-label="Maximize"
+              className={`flex h-8 w-11 items-center justify-center transition-colors ${titleBtnHover}`}
+              aria-label={
+                isMaximized
+                  ? t(isZh, "向下还原", "Restore")
+                  : t(isZh, "最大化", "Maximize")
+              }
+              title={
+                isMaximized
+                  ? t(isZh, "向下还原", "Restore")
+                  : t(isZh, "最大化", "Maximize")
+              }
             >
-              <Square className="h-3 w-3" />
+              {isMaximized ? (
+                <svg
+                  className="h-3 w-3"
+                  viewBox="0 0 12 12"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.2"
+                  aria-hidden="true"
+                >
+                  <rect x="2" y="4" width="6" height="6" rx="0.6" />
+                  <path d="M4 4V2.6a.6.6 0 0 1 .6-.6H9.4a.6.6 0 0 1 .6.6v4.8a.6.6 0 0 1-.6.6H8" />
+                </svg>
+              ) : (
+                <Square className="h-3 w-3" />
+              )}
             </button>
             <button
               type="button"
               onClick={() => void handleWindowAction("close")}
               className="flex h-8 w-11 items-center justify-center transition-colors hover:bg-red-500/80 hover:text-white"
-              aria-label="Close"
+              aria-label={t(isZh, "关闭", "Close")}
+              title={t(isZh, "关闭", "Close")}
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -92,23 +194,28 @@ export function ShellLayout({
         )}
       </header>
 
-      <div className="flex min-h-0 flex-1">
-        {/* Collapsible Navigation Rail */}
+      <div className="relative flex min-h-0 flex-1">
+        {/* Fixed rail spacer keeps <main> width & layout completely stable */}
+        <div className="w-12 shrink-0" aria-hidden="true" />
+
+        {/* Floating Frosted-Glass Navigation Overlay */}
         <aside
-          className={`flex shrink-0 flex-col justify-between overflow-hidden py-2 transition-[width,background-color] duration-200 ease-out ${
-            paneOpen
-              ? "w-48 bg-black/25 backdrop-blur-md"
-              : "w-12 bg-transparent"
-          }`}
+          ref={asideRef}
+          aria-label={t(isZh, "主导航", "Primary navigation")}
+          className={`absolute top-1 bottom-2.5 left-1.5 z-30 flex flex-col justify-between overflow-hidden rounded-2xl border px-1.5 py-2 transition-[width,background-color,border-color,box-shadow] duration-200 ease-out motion-reduce:transition-none ${asideSurface}`}
         >
-          <div className="flex flex-col gap-1 px-1.5">
+          <div className="flex flex-col gap-1">
             <button
               type="button"
               onClick={() => setPaneOpen((v) => !v)}
-              className="flex h-9 w-9 items-center justify-center rounded-md transition-colors hover:bg-white/12"
+              aria-expanded={paneOpen}
               aria-label={t(isZh, "切换导航栏", "Toggle navigation")}
+              title={t(isZh, "切换导航栏", "Toggle navigation")}
+              className={`relative flex h-9 w-full items-center rounded-xl transition-colors motion-reduce:transition-none ${navBtnHover}`}
             >
-              <Menu className="h-4 w-4" />
+              <span className="flex h-9 w-8 shrink-0 items-center justify-center">
+                <Menu className="h-4 w-4" />
+              </span>
             </button>
 
             {navItems.map((item) => {
@@ -117,36 +224,66 @@ export function ShellLayout({
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => onNavigate(item.id)}
-                  className={`relative flex h-9 items-center gap-3 rounded-md px-2.5 text-sm font-medium transition-colors ${
-                    active ? "bg-white/16" : "hover:bg-white/10"
+                  onClick={() => handleSelectTab(item.id)}
+                  title={!paneOpen ? item.label : undefined}
+                  aria-label={item.label}
+                  className={`relative flex h-9 w-full items-center rounded-xl text-sm font-medium transition-colors motion-reduce:transition-none ${
+                    active ? navBtnActive : navBtnHover
                   }`}
                 >
                   {active && (
-                    <span className="absolute top-2 bottom-2 left-0 w-[3px] rounded-full bg-current" />
+                    <span
+                      className={`absolute top-1/2 left-0.5 h-4 w-[3px] -translate-y-1/2 rounded-full ${activePillColor}`}
+                    />
                   )}
-                  <span className="shrink-0">{item.icon}</span>
-                  {paneOpen && <span className="truncate">{item.label}</span>}
+                  <span className="flex h-9 w-8 shrink-0 items-center justify-center">
+                    {item.icon}
+                  </span>
+                  <span
+                    aria-hidden={!paneOpen}
+                    className={`pr-3 whitespace-nowrap transition-all duration-150 motion-reduce:transition-none ${
+                      paneOpen
+                        ? "translate-x-0 opacity-100"
+                        : "pointer-events-none -translate-x-1 opacity-0"
+                    }`}
+                  >
+                    {item.label}
+                  </span>
                 </button>
               );
             })}
           </div>
 
-          <div className="px-1.5">
+          <div
+            className={`mt-2 border-t pt-2 transition-colors duration-200 motion-reduce:transition-none ${dividerColor}`}
+          >
             <button
               type="button"
-              onClick={() => onNavigate("settings")}
-              className={`relative flex h-9 w-full items-center gap-3 rounded-md px-2.5 text-sm font-medium transition-colors ${
-                activeTab === "settings" ? "bg-white/16" : "hover:bg-white/10"
+              onClick={() => handleSelectTab("settings")}
+              title={!paneOpen ? t(isZh, "设置", "Settings") : undefined}
+              aria-label={t(isZh, "设置", "Settings")}
+              className={`relative flex h-9 w-full items-center rounded-xl text-sm font-medium transition-colors motion-reduce:transition-none ${
+                activeTab === "settings" ? navBtnActive : navBtnHover
               }`}
             >
               {activeTab === "settings" && (
-                <span className="absolute top-2 bottom-2 left-0 w-[3px] rounded-full bg-current" />
+                <span
+                  className={`absolute top-1/2 left-0.5 h-4 w-[3px] -translate-y-1/2 rounded-full ${activePillColor}`}
+                />
               )}
-              <Settings className="h-4 w-4 shrink-0" />
-              {paneOpen && (
-                <span className="truncate">{t(isZh, "设置", "Settings")}</span>
-              )}
+              <span className="flex h-9 w-8 shrink-0 items-center justify-center">
+                <Settings className="h-4 w-4" />
+              </span>
+              <span
+                aria-hidden={!paneOpen}
+                className={`pr-3 whitespace-nowrap transition-all duration-150 motion-reduce:transition-none ${
+                  paneOpen
+                    ? "translate-x-0 opacity-100"
+                    : "pointer-events-none -translate-x-1 opacity-0"
+                }`}
+              >
+                {t(isZh, "设置", "Settings")}
+              </span>
             </button>
           </div>
         </aside>

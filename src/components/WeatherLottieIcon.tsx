@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import lottie, { type AnimationItem } from "lottie-web";
+import lottie, { type AnimationItem } from "lottie-web/build/player/lottie_light";
 import type { WeatherCondition } from "../types/weather";
 import { getWeatherIconPath, getWeatherLottiePath } from "../utils/formatters";
 

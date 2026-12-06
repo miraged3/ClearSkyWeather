@@ -1,5 +1,29 @@
-import { ArrowLeft, ExternalLink, FileText, Globe, ShieldCheck } from "lucide-react";
+import { useEffect, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import {
+  ArrowLeft,
+  Copy,
+  ExternalLink,
+  FileText,
+  Globe,
+  Loader2,
+  RefreshCw,
+  ShieldCheck,
+  Terminal,
+} from "lucide-react";
+import { formatClientLogsText } from "../services/logger";
 import { t } from "../i18n/strings";
+
+function compareSemver(a: string, b: string): number {
+  const pa = a.replace(/^v/i, "").split(".").map((n) => Number(n) || 0);
+  const pb = b.replace(/^v/i, "").split(".").map((n) => Number(n) || 0);
+  const len = Math.max(pa.length, pb.length);
+  for (let i = 0; i < len; i++) {
+    const diff = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (diff !== 0) return diff;
+  }
+  return 0;
+}
 
 interface AboutPageProps {
   isZh: boolean;
@@ -8,6 +32,65 @@ interface AboutPageProps {
 }
 
 export function AboutPage({ isZh, isLightText, onBack }: AboutPageProps) {
+  const [logPath, setLogPath] = useState<string>("");
+  const [copiedLogs, setCopiedLogs] = useState(false);
+  const [showLogs, setShowLogs] = useState(false);
+  const [updateChecking, setUpdateChecking] = useState(false);
+  const [updateResult, setUpdateResult] = useState<{
+    status: "latest" | "available" | "error";
+    latestVersion?: string;
+    releaseUrl?: string;
+  } | null>(null);
+
+  const handleCheckUpdate = async () => {
+    setUpdateChecking(true);
+    setUpdateResult(null);
+    try {
+      const res = await fetch(
+        "https://api.github.com/repos/miraged3/ClearSkyWeather/releases/latest",
+      );
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = (await res.json()) as {
+        tag_name?: string;
+        html_url?: string;
+      };
+      const tag = (data.tag_name ?? "").replace(/^v/i, "").trim();
+      if (!tag) throw new Error("Missing tag");
+      if (compareSemver(tag, __APP_VERSION__) > 0) {
+        setUpdateResult({
+          status: "available",
+          latestVersion: tag,
+          releaseUrl:
+            data.html_url ??
+            "https://github.com/miraged3/ClearSkyWeather/releases",
+        });
+      } else {
+        setUpdateResult({ status: "latest", latestVersion: tag });
+      }
+    } catch {
+      setUpdateResult({ status: "error" });
+    } finally {
+      setUpdateChecking(false);
+    }
+  };
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
+      void invoke<string>("get_app_log_path")
+        .then((p) => setLogPath(p))
+        .catch(() => {});
+    }
+  }, []);
+
+  const handleCopyLogs = async () => {
+    try {
+      await navigator.clipboard.writeText(formatClientLogsText() || "(empty)");
+      setCopiedLogs(true);
+      window.setTimeout(() => setCopiedLogs(false), 2000);
+    } catch {
+      // Ignore clipboard errors
+    }
+  };
   const surfaceClass = isLightText
     ? "border-white/15 bg-slate-950/35 divide-white/10"
     : "border-slate-900/12 bg-white/60 divide-slate-900/10";
@@ -60,6 +143,26 @@ export function AboutPage({ isZh, isLightText, onBack }: AboutPageProps) {
       ),
       label: "bigdatacloud.com",
       url: "https://www.bigdatacloud.com/",
+    },
+    {
+      name: "OpenStreetMap Nominatim & Tiles",
+      description: t(
+        isZh,
+        "备用反向地理编码与降水雷达底图瓦片（© OpenStreetMap contributors）。",
+        "Fallback reverse geocoding and radar map tiles (© OpenStreetMap contributors).",
+      ),
+      label: "openstreetmap.org/copyright",
+      url: "https://www.openstreetmap.org/copyright",
+    },
+    {
+      name: "RainViewer",
+      description: t(
+        isZh,
+        "实时降水雷达回波图层服务。",
+        "Live precipitation radar tile service.",
+      ),
+      label: "rainviewer.com",
+      url: "https://www.rainviewer.com/",
     },
   ];
 
@@ -120,10 +223,10 @@ export function AboutPage({ isZh, isLightText, onBack }: AboutPageProps) {
               )}
             </p>
             <div className="pt-1 text-xs opacity-75">
-              {t(isZh, "版本", "Version")} 0.1.1 ·{" "}
+              {t(isZh, "版本", "Version")} {__APP_VERSION__} ·{" "}
               {t(isZh, "发布者", "Publisher")} {t(isZh, "米来吉", "Mirage")}
             </div>
-            <div className="pt-1">
+            <div className="flex flex-wrap items-center gap-3 pt-1">
               <a
                 href="https://apps.microsoft.com/detail/9NMK8SVTNKPK"
                 target="_blank"
@@ -135,7 +238,66 @@ export function AboutPage({ isZh, isLightText, onBack }: AboutPageProps) {
                 </span>
                 <ExternalLink className="h-3 w-3 opacity-80" />
               </a>
+
+              <button
+                type="button"
+                disabled={updateChecking}
+                onClick={() => void handleCheckUpdate()}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors disabled:opacity-50 ${buttonClass}`}
+              >
+                {updateChecking ? (
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                ) : (
+                  <RefreshCw className="h-3 w-3" />
+                )}
+                <span>{t(isZh, "检查更新", "Check for updates")}</span>
+              </button>
             </div>
+
+            {updateResult && (
+              <div className="pt-1 text-xs">
+                {updateResult.status === "latest" && (
+                  <span className="opacity-80">
+                    {t(
+                      isZh,
+                      `当前已是最新版本 (v${__APP_VERSION__})。`,
+                      `You're up to date (v${__APP_VERSION__}).`,
+                    )}
+                  </span>
+                )}
+                {updateResult.status === "available" && (
+                  <span className="inline-flex flex-wrap items-center gap-2">
+                    <span>
+                      {t(
+                        isZh,
+                        `发现新版本 v${updateResult.latestVersion}！`,
+                        `New version v${updateResult.latestVersion} is available!`,
+                      )}
+                    </span>
+                    {updateResult.releaseUrl && (
+                      <a
+                        href={updateResult.releaseUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className={linkClass}
+                      >
+                        <span>{t(isZh, "前往下载", "View release")}</span>
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+                  </span>
+                )}
+                {updateResult.status === "error" && (
+                  <span className="opacity-75">
+                    {t(
+                      isZh,
+                      "暂时无法检查更新，请稍后重试。",
+                      "Could not check for updates right now.",
+                    )}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -198,6 +360,53 @@ export function AboutPage({ isZh, isLightText, onBack }: AboutPageProps) {
               <ExternalLink className="h-3.5 w-3.5 opacity-60" />
             </a>
           ))}
+        </div>
+      </section>
+
+      {/* Diagnostics & Logs */}
+      <section className="space-y-2.5">
+        <div className="flex items-center gap-2 px-1 text-xs font-semibold tracking-wider uppercase opacity-75">
+          <Terminal className="h-3.5 w-3.5" />
+          <h2>{t(isZh, "诊断日志", "Diagnostics & Logs")}</h2>
+        </div>
+        <div className={`space-y-3 rounded-2xl border p-4 backdrop-blur-xl sm:px-5 ${surfaceClass}`}>
+          {logPath && (
+            <div className="text-xs opacity-75">
+              <span>{t(isZh, "日志文件：", "Log file: ")}</span>
+              <code className="break-all select-text">{logPath}</code>
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowLogs((v) => !v)}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${buttonClass}`}
+            >
+              <span>
+                {showLogs
+                  ? t(isZh, "隐藏实时日志", "Hide live logs")
+                  : t(isZh, "查看实时日志", "View live logs")}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleCopyLogs()}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${buttonClass}`}
+            >
+              <Copy className="h-3.5 w-3.5" />
+              <span>
+                {copiedLogs
+                  ? t(isZh, "已复制", "Copied")
+                  : t(isZh, "复制日志", "Copy logs")}
+              </span>
+            </button>
+          </div>
+          {showLogs && (
+            <pre className="max-h-56 overflow-auto rounded-xl bg-black/40 p-3 text-[11px] leading-relaxed text-slate-100 select-text">
+              {formatClientLogsText() ||
+                t(isZh, "暂无日志记录。", "No logs recorded yet.")}
+            </pre>
+          )}
         </div>
       </section>
 

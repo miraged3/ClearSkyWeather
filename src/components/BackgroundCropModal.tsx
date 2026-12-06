@@ -63,7 +63,7 @@ export function BackgroundCropModal({
     ctx.fillRect(0, 0, outW, outH);
     ctx.drawImage(img, drawX, drawY, drawW, drawH);
 
-    onApply(canvas.toDataURL("image/jpeg", 0.88));
+    onApply(canvas.toDataURL("image/jpeg", 0.84));
   };
 
   const baseCoverScale =

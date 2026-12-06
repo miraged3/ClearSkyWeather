@@ -1,21 +1,28 @@
+import { useEffect, useState } from "react";
 import {
-  AlertTriangle,
   Calendar,
+  ChevronDown,
   Clock,
   Cloud,
+  CloudRain,
   Droplets,
+  Eye,
   Gauge,
   Navigation,
+  Radar,
   Radio,
   RefreshCw,
+  Sun,
   Sunrise,
   Sunset,
   Thermometer,
+  Umbrella,
   Wind,
   Leaf,
 } from "lucide-react";
 import type {
   AppPreferences,
+  AqiStandardPreference,
   WeatherAlert,
   WeatherLocation,
   WeatherSnapshot,
@@ -23,17 +30,25 @@ import type {
 import {
   computeSolarState,
   formatDaylightDuration,
+  formatPrecipitation,
   formatPressure,
   formatTemperature,
   formatTemperatureRange,
+  formatUvIndex,
+  formatVisibility,
   formatWindDirection,
+  formatWindSpeed,
+  getAlertIconPath,
+  getCityCurrentMinutes,
   getTemperatureColor,
   getWeatherIconPath,
   isDaytimeHour,
+  minutesToHm,
   parseTimeMinutes,
 } from "../utils/formatters";
 import { getAqiMeta, t } from "../i18n/strings";
 import { isPlaceholderLocationName } from "../services/geolocation";
+import { RadarMapModal } from "./RadarMapModal";
 import { WeatherLottieIcon } from "./WeatherLottieIcon";
 
 interface HomePageProps {
@@ -44,9 +59,11 @@ interface HomePageProps {
   isStale: boolean;
   error: string | null;
   isZh: boolean;
+  isLightText: boolean;
   refreshKey?: number;
   onRefresh: () => void;
   onToggleDailyView: (mode: "list" | "chart") => void;
+  onChangeAqiStandard: (standard: AqiStandardPreference) => void;
   onSelectAlert: (alert: WeatherAlert) => void;
 }
 
@@ -58,13 +75,30 @@ export function HomePage({
   isStale,
   error,
   isZh,
+  isLightText,
   refreshKey = 0,
   onRefresh,
   onToggleDailyView,
+  onChangeAqiStandard,
   onSelectAlert,
 }: HomePageProps) {
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  const [radarOpen, setRadarOpen] = useState(false);
+  const [expandedDayDate, setExpandedDayDate] = useState<string | null>(null);
+
+  useEffect(() => {
+    setExpandedDayDate(null);
+  }, [location.id]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowTick(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
   const tempUnit = preferences.temperatureUnit;
   const pressureUnit = preferences.pressureUnit;
+  const windUnit = preferences.windSpeedUnit;
+  const precipUnit = preferences.precipitationUnit;
 
   const current = snapshot?.current;
   const hourly = snapshot?.hourly ?? [];
@@ -79,7 +113,7 @@ export function HomePage({
   const windParts = [
     windDir,
     current?.windSpeedKmh !== undefined
-      ? `${Math.round(current.windSpeedKmh)} km/h`
+      ? formatWindSpeed(current.windSpeedKmh, windUnit, isZh)
       : undefined,
   ].filter(Boolean);
 
@@ -104,12 +138,30 @@ export function HomePage({
               },
             ]
           : []),
+        ...(current.windGustKmh !== undefined
+          ? [
+              {
+                label: t(isZh, "阵风", "Wind gust"),
+                value: formatWindSpeed(current.windGustKmh, windUnit, isZh),
+                icon: <Wind className="h-3.5 w-3.5 opacity-70" />,
+              },
+            ]
+          : []),
         ...(current.precipitationMm !== undefined
           ? [
               {
                 label: t(isZh, "降水量", "Precipitation"),
-                value: `${Number(current.precipitationMm.toFixed(1))} mm`,
+                value: formatPrecipitation(current.precipitationMm, precipUnit),
                 icon: <Droplets className="h-3.5 w-3.5 opacity-70" />,
+              },
+            ]
+          : []),
+        ...(current.precipitationProbability !== undefined
+          ? [
+              {
+                label: t(isZh, "降水概率", "Precip. chance"),
+                value: `${current.precipitationProbability}%`,
+                icon: <Umbrella className="h-3.5 w-3.5 opacity-70" />,
               },
             ]
           : []),
@@ -119,6 +171,33 @@ export function HomePage({
                 label: t(isZh, "气压", "Pressure"),
                 value: formatPressure(current.pressureHpa, pressureUnit),
                 icon: <Gauge className="h-3.5 w-3.5 opacity-70" />,
+              },
+            ]
+          : []),
+        ...(current.uvIndex !== undefined
+          ? [
+              {
+                label: t(isZh, "紫外线", "UV index"),
+                value: formatUvIndex(current.uvIndex, isZh),
+                icon: <Sun className="h-3.5 w-3.5 opacity-70" />,
+              },
+            ]
+          : []),
+        ...(current.visibilityKm !== undefined
+          ? [
+              {
+                label: t(isZh, "能见度", "Visibility"),
+                value: formatVisibility(current.visibilityKm, windUnit),
+                icon: <Eye className="h-3.5 w-3.5 opacity-70" />,
+              },
+            ]
+          : []),
+        ...(current.dewPointCelsius !== undefined
+          ? [
+              {
+                label: t(isZh, "露点", "Dew point"),
+                value: formatTemperature(current.dewPointCelsius, tempUnit),
+                icon: <Thermometer className="h-3.5 w-3.5 opacity-70" />,
               },
             ]
           : []),
@@ -179,8 +258,6 @@ export function HomePage({
   const dailyMinPoints = daily
     .map((d, i) => `${(i + 0.5) * chartColW},${getDailyY(d.minTempCelsius)}`)
     .join(" ");
-
-  const aqiMeta = aqi ? getAqiMeta(aqi.aqi, isZh) : null;
 
   return (
     <div
@@ -265,9 +342,17 @@ export function HomePage({
               key={alert.id}
               type="button"
               onClick={() => onSelectAlert(alert)}
-              className="animate-fade-up inline-flex items-center gap-2 rounded-lg border border-amber-300/35 bg-amber-500/20 px-3 py-1.5 text-xs font-semibold transition-all hover:-translate-y-0.5 hover:bg-amber-500/30 active:scale-95"
+              className={`animate-fade-up inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all hover:-translate-y-0.5 active:scale-95 ${
+                isLightText
+                  ? "border-amber-300/35 bg-amber-500/20 hover:bg-amber-500/30"
+                  : "border-amber-600/30 bg-amber-500/18 text-amber-950 hover:bg-amber-500/28"
+              }`}
             >
-              <AlertTriangle className="h-3.5 w-3.5 text-amber-200" />
+              <img
+                src={getAlertIconPath(alert)}
+                alt=""
+                className="h-4 w-4 shrink-0"
+              />
               <span>{alert.eventName}</span>
             </button>
           ))}
@@ -275,7 +360,13 @@ export function HomePage({
       )}
 
       {(error || isStale) && (
-        <div className="mb-5 rounded-lg border border-amber-300/30 bg-amber-500/20 px-4 py-2.5 text-sm">
+        <div
+          className={`mb-5 rounded-lg border px-4 py-2.5 text-sm ${
+            isLightText
+              ? "border-amber-300/30 bg-amber-500/20"
+              : "border-amber-600/30 bg-amber-500/18 text-amber-950"
+          }`}
+        >
           {error ??
             t(
               isZh,
@@ -313,6 +404,98 @@ export function HomePage({
           ))}
         </div>
       )}
+
+      {/* Minutely Precipitation & Radar */}
+      {current && (() => {
+        const minutely = snapshot?.minutely ?? [];
+        const hasPrecip = minutely.some((m) => m.precipitationMm > 0);
+        const maxPrecip = Math.max(0.1, ...minutely.map((m) => m.precipitationMm));
+        const firstWetIdx = minutely.findIndex((m) => m.precipitationMm > 0);
+        const intervalMins = snapshot?.minutelyIntervalMinutes ?? 15;
+        const summary =
+          snapshot?.minutelySummary ??
+          (minutely.length === 0
+            ? t(isZh, "查看实时降水雷达分布", "View live precipitation radar")
+            : hasPrecip
+              ? firstWetIdx === 0
+                ? t(isZh, "当前正在降水，未来 2 小时持续监测中", "Precipitation ongoing over the next 2 hours")
+                : t(
+                    isZh,
+                    `预计约 ${firstWetIdx * intervalMins} 分钟后开始降水`,
+                    `Precipitation expected in ~${firstWetIdx * intervalMins} min`,
+                  )
+              : t(isZh, "未来 2 小时无明显降水", "No significant precipitation in the next 2 hours"));
+
+        return (
+          <>
+            <hr className="border-current/20" />
+            <section className="my-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-sm font-medium">
+                  <CloudRain className="h-4 w-4 shrink-0 opacity-75" />
+                  <span>{summary}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setRadarOpen(true)}
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    isLightText
+                      ? "border-white/18 bg-white/10 hover:bg-white/18"
+                      : "border-slate-900/15 bg-white/60 hover:bg-white/85"
+                  }`}
+                >
+                  <Radar className="h-3.5 w-3.5" />
+                  <span>{t(isZh, "降水雷达", "Radar map")}</span>
+                </button>
+              </div>
+
+              {hasPrecip && minutely.length > 0 && (
+                <div
+                  className={`rounded-xl border px-4 py-3 backdrop-blur-sm ${
+                    isLightText
+                      ? "border-current/12 bg-black/15"
+                      : "border-slate-900/12 bg-white/55"
+                  }`}
+                >
+                  <div className="flex h-16 items-end gap-1.5">
+                    {minutely.map((m) => {
+                      const pct = Math.max(
+                        m.precipitationMm > 0 ? 12 : 4,
+                        Math.round((m.precipitationMm / maxPrecip) * 100),
+                      );
+                      return (
+                        <div
+                          key={m.time}
+                          className="flex h-full flex-1 flex-col items-center justify-end gap-1"
+                          title={`${m.time.slice(11, 16)} · ${formatPrecipitation(m.precipitationMm, precipUnit)}`}
+                        >
+                          <div
+                            className={`w-full rounded-t-sm transition-all ${
+                              m.precipitationMm > 0
+                                ? isLightText
+                                  ? "bg-sky-300/85"
+                                  : "bg-sky-600/85"
+                                : "bg-current/15"
+                            }`}
+                            style={{ height: `${pct}%` }}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="mt-1.5 flex justify-between text-[10px] opacity-65">
+                    <span>{minutely[0]?.time.slice(11, 16)}</span>
+                    <span>
+                      {minutely[Math.floor(minutely.length / 2)]?.time.slice(11, 16)}
+                    </span>
+                    <span>{minutely[minutely.length - 1]?.time.slice(11, 16)}</span>
+                  </div>
+                </div>
+              )}
+            </section>
+          </>
+        );
+      })()}
 
       <hr className="border-current/20" />
 
@@ -388,6 +571,17 @@ export function HomePage({
                     <span className="w-full truncate text-center text-[10px] opacity-65">
                       {h.description}
                     </span>
+                    {h.precipitationProbability !== undefined &&
+                      h.precipitationProbability >= 10 && (
+                        <span
+                          className={`mt-0.5 inline-flex items-center gap-0.5 text-[10px] font-medium ${
+                            isLightText ? "text-sky-200" : "text-sky-700"
+                          }`}
+                        >
+                          <Droplets className="h-2.5 w-2.5" />
+                          {h.precipitationProbability}%
+                        </span>
+                      )}
                   </div>
                 );
               })}
@@ -454,56 +648,167 @@ export function HomePage({
                     )
                   : 50;
 
+              const expanded = expandedDayDate === d.date;
               return (
-                <div
-                  key={d.date}
-                  className="grid h-16 grid-cols-[56px_40px_76px_1fr] items-center gap-2.5"
-                >
-                  <span className="text-sm font-semibold" title={d.date}>
-                    {getDayLabel(d.date, idx)}
-                  </span>
-                  <img
-                    src={getWeatherIconPath(d.condition, true)}
-                    alt={d.description}
-                    className="h-9 w-9 justify-self-center"
-                  />
-                  <span className="truncate text-xs opacity-75">
-                    {d.description}
-                  </span>
-                  <div className="flex items-center justify-end gap-3">
-                    <span className="w-10 text-right text-sm font-semibold opacity-60">
-                      {formatTemperature(d.minTempCelsius, tempUnit)}
+                <div key={d.date}>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setExpandedDayDate((prev) =>
+                        prev === d.date ? null : d.date,
+                      )
+                    }
+                    className={`grid h-16 w-full grid-cols-[56px_40px_76px_1fr_20px] items-center gap-2.5 text-left transition-colors ${
+                      isLightText ? "hover:bg-white/6" : "hover:bg-slate-900/5"
+                    } rounded-lg px-1.5`}
+                  >
+                    <span className="text-sm font-semibold" title={d.date}>
+                      {getDayLabel(d.date, idx)}
                     </span>
-                    <div
-                      className="relative h-2 w-24 overflow-hidden rounded-full bg-current/15 sm:w-44"
-                      title={formatTemperatureRange(
-                        d.minTempCelsius,
-                        d.maxTempCelsius,
-                        tempUnit,
-                      )}
-                    >
+                    <img
+                      src={getWeatherIconPath(d.condition, true)}
+                      alt={d.description}
+                      className="h-9 w-9 justify-self-center"
+                    />
+                    <div className="min-w-0">
+                      <div className="truncate text-xs opacity-75">
+                        {d.description}
+                      </div>
+                      {d.precipitationProbabilityMax !== undefined &&
+                        d.precipitationProbabilityMax >= 10 && (
+                          <div
+                            className={`inline-flex items-center gap-0.5 text-[10px] font-medium ${
+                              isLightText ? "text-sky-200" : "text-sky-700"
+                            }`}
+                          >
+                            <Droplets className="h-2.5 w-2.5" />
+                            {d.precipitationProbabilityMax}%
+                          </div>
+                        )}
+                    </div>
+                    <div className="flex items-center justify-end gap-3">
+                      <span className="w-10 text-right text-sm font-semibold opacity-60">
+                        {formatTemperature(d.minTempCelsius, tempUnit)}
+                      </span>
                       <div
-                        className="animate-bar-grow absolute top-0 bottom-0 rounded-full"
-                        style={{
-                          left: `${startPct}%`,
-                          width: `${Math.min(spanPct, 100 - startPct)}%`,
-                          animationDelay: `${idx * 50}ms`,
-                          background: `linear-gradient(90deg, ${getTemperatureColor(
-                            d.minTempCelsius,
-                          )}, ${getTemperatureColor(d.maxTempCelsius)})`,
-                        }}
-                      />
-                      {idx === 0 && current && (
-                        <span
-                          className="absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-slate-900 bg-white"
-                          style={{ left: `${currentDotPct}%` }}
+                        className="relative h-2 w-24 overflow-hidden rounded-full bg-current/15 sm:w-44"
+                        title={formatTemperatureRange(
+                          d.minTempCelsius,
+                          d.maxTempCelsius,
+                          tempUnit,
+                        )}
+                      >
+                        <div
+                          className="animate-bar-grow absolute top-0 bottom-0 rounded-full"
+                          style={{
+                            left: `${startPct}%`,
+                            width: `${Math.min(spanPct, 100 - startPct)}%`,
+                            animationDelay: `${idx * 50}ms`,
+                            background: `linear-gradient(90deg, ${getTemperatureColor(
+                              d.minTempCelsius,
+                            )}, ${getTemperatureColor(d.maxTempCelsius)})`,
+                          }}
                         />
+                        {idx === 0 && current && (
+                          <span
+                            className="absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-slate-900 bg-white"
+                            style={{ left: `${currentDotPct}%` }}
+                          />
+                        )}
+                      </div>
+                      <span className="w-10 text-left text-sm font-semibold">
+                        {formatTemperature(d.maxTempCelsius, tempUnit)}
+                      </span>
+                    </div>
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 justify-self-end opacity-55 transition-transform duration-150 ${
+                        expanded ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+
+                  {expanded && (
+                    <div
+                      className={`animate-fade-up mb-3 grid grid-cols-2 gap-3 rounded-xl border px-4 py-3 text-xs sm:grid-cols-4 ${
+                        isLightText
+                          ? "border-white/12 bg-black/20"
+                          : "border-slate-900/10 bg-white/60"
+                      }`}
+                    >
+                      {d.sunrise && d.sunset && (
+                        <div>
+                          <div className="opacity-65">
+                            {t(isZh, "日出 / 日落", "Sunrise / Sunset")}
+                          </div>
+                          <div className="mt-0.5 font-semibold">
+                            {d.sunrise} · {d.sunset}
+                          </div>
+                        </div>
+                      )}
+                      {(d.precipitationProbabilityMax !== undefined ||
+                        d.precipitationMmSum !== undefined) && (
+                        <div>
+                          <div className="opacity-65">
+                            {t(isZh, "降水预报", "Precipitation")}
+                          </div>
+                          <div className="mt-0.5 font-semibold">
+                            {[
+                              d.precipitationProbabilityMax !== undefined
+                                ? `${d.precipitationProbabilityMax}%`
+                                : undefined,
+                              d.precipitationMmSum !== undefined
+                                ? formatPrecipitation(
+                                    d.precipitationMmSum,
+                                    precipUnit,
+                                  )
+                                : undefined,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </div>
+                        </div>
+                      )}
+                      {d.uvIndexMax !== undefined && (
+                        <div>
+                          <div className="opacity-65">
+                            {t(isZh, "最高紫外线", "Max UV")}
+                          </div>
+                          <div className="mt-0.5 font-semibold">
+                            {formatUvIndex(d.uvIndexMax, isZh)}
+                          </div>
+                        </div>
+                      )}
+                      {d.windSpeedMaxKmh !== undefined && (
+                        <div>
+                          <div className="opacity-65">
+                            {t(isZh, "最大风力", "Max wind")}
+                          </div>
+                          <div className="mt-0.5 font-semibold">
+                            {[
+                              formatWindDirection(d.windDirectionDegrees, isZh),
+                              formatWindSpeed(
+                                d.windSpeedMaxKmh,
+                                windUnit,
+                                isZh,
+                              ),
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </div>
+                        </div>
+                      )}
+                      {d.humidityPercent !== undefined && (
+                        <div>
+                          <div className="opacity-65">
+                            {t(isZh, "相对湿度", "Humidity")}
+                          </div>
+                          <div className="mt-0.5 font-semibold">
+                            {d.humidityPercent}%
+                          </div>
+                        </div>
                       )}
                     </div>
-                    <span className="w-10 text-left text-sm font-semibold">
-                      {formatTemperature(d.maxTempCelsius, tempUnit)}
-                    </span>
-                  </div>
+                  )}
                 </div>
               );
             })}
@@ -594,39 +899,97 @@ export function HomePage({
       <hr className="mt-7 border-current/20" />
 
       {/* Air Quality */}
-      {aqi && aqiMeta && (
-        <section className="my-6 flex items-center gap-6 md:gap-10">
-          <div className="w-28 shrink-0 md:w-40">
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider uppercase opacity-70">
-              <Leaf className="h-3.5 w-3.5" />
-              <span>{t(isZh, "空气质量", "Air quality")}</span>
-            </div>
-            <div className="mt-1 text-5xl font-semibold md:text-6xl">
-              {aqi.aqi}
-            </div>
-            <div className="text-[11px] opacity-65">US AQI</div>
-          </div>
+      {aqi && (() => {
+        const effectiveStd =
+          preferences.aqiStandard === "auto"
+            ? (aqi.standard ?? "us")
+            : preferences.aqiStandard;
+        const displayAqiValue =
+          effectiveStd === "cn"
+            ? (aqi.cnAqi ?? aqi.aqi)
+            : (aqi.usAqi ?? aqi.aqi);
+        const computedMeta = getAqiMeta(displayAqiValue, isZh, effectiveStd);
 
-          <div className="flex-1 space-y-1.5">
-            <div className="text-xl font-semibold">{aqiMeta.category}</div>
-            <p className="text-sm opacity-90">{aqiMeta.advice}</p>
-            <div className="grid max-w-xs grid-cols-2 gap-6 pt-2">
-              <div>
-                <div className="text-[11px] opacity-65">PM2.5</div>
-                <div className="text-sm font-semibold">
-                  {aqi.pm25 !== undefined ? `${aqi.pm25.toFixed(1)} μg/m³` : "--"}
-                </div>
+        const pollutants = [
+          {
+            label: "PM2.5",
+            value:
+              aqi.pm25 !== undefined ? `${aqi.pm25.toFixed(1)} μg/m³` : "--",
+          },
+          {
+            label: "PM10",
+            value:
+              aqi.pm10 !== undefined ? `${aqi.pm10.toFixed(1)} μg/m³` : "--",
+          },
+          ...(aqi.o3 !== undefined
+            ? [{ label: "O₃", value: `${Math.round(aqi.o3)} μg/m³` }]
+            : []),
+          ...(aqi.no2 !== undefined
+            ? [{ label: "NO₂", value: `${Math.round(aqi.no2)} μg/m³` }]
+            : []),
+          ...(aqi.so2 !== undefined
+            ? [{ label: "SO₂", value: `${Math.round(aqi.so2)} μg/m³` }]
+            : []),
+          ...(aqi.coMgM3 !== undefined
+            ? [{ label: "CO", value: `${aqi.coMgM3.toFixed(2)} mg/m³` }]
+            : []),
+        ];
+
+        return (
+          <section className="my-6 flex flex-col gap-5 sm:flex-row sm:items-start sm:gap-10">
+            <div className="w-36 shrink-0 md:w-44">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider uppercase opacity-70">
+                <Leaf className="h-3.5 w-3.5" />
+                <span>{t(isZh, "空气质量", "Air quality")}</span>
               </div>
-              <div>
-                <div className="text-[11px] opacity-65">PM10</div>
-                <div className="text-sm font-semibold">
-                  {aqi.pm10 !== undefined ? `${aqi.pm10.toFixed(1)} μg/m³` : "--"}
-                </div>
+              <div className="mt-1 text-5xl font-semibold md:text-6xl">
+                {displayAqiValue}
+              </div>
+              <div className="mt-2 inline-flex rounded-lg border border-current/15 p-0.5 text-[10px] font-semibold">
+                <button
+                  type="button"
+                  onClick={() => onChangeAqiStandard("us")}
+                  className={`rounded-md px-2 py-0.5 transition-colors ${
+                    effectiveStd === "us"
+                      ? isLightText
+                        ? "bg-white/20 text-white"
+                        : "bg-slate-900/15 text-slate-900"
+                      : "opacity-65 hover:opacity-100"
+                  }`}
+                >
+                  US AQI
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeAqiStandard("cn")}
+                  className={`rounded-md px-2 py-0.5 transition-colors ${
+                    effectiveStd === "cn"
+                      ? isLightText
+                        ? "bg-white/20 text-white"
+                        : "bg-slate-900/15 text-slate-900"
+                      : "opacity-65 hover:opacity-100"
+                  }`}
+                >
+                  {t(isZh, "国标 AQI", "CN AQI")}
+                </button>
               </div>
             </div>
-          </div>
-        </section>
-      )}
+
+            <div className="flex-1 space-y-1.5">
+              <div className="text-xl font-semibold">{computedMeta.category}</div>
+              <p className="text-sm opacity-90">{computedMeta.advice}</p>
+              <div className="grid max-w-lg grid-cols-2 gap-x-6 gap-y-3 pt-2 sm:grid-cols-3">
+                {pollutants.map((p) => (
+                  <div key={p.label}>
+                    <div className="text-[11px] opacity-65">{p.label}</div>
+                    <div className="text-sm font-semibold">{p.value}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+        );
+      })()}
 
       {/* Sunrise & Sunset */}
       {(() => {
@@ -636,27 +999,41 @@ export function HomePage({
 
         const riseMin = parseTimeMinutes(todaySunrise);
         const setMin = parseTimeMinutes(todaySunset);
-        const obsMin = parseTimeMinutes(current.observedAt);
+        const obsMin = getCityCurrentMinutes({
+          timeZoneId: snapshot?.timeZoneId ?? location.timeZoneId,
+          utcOffsetSeconds: snapshot?.utcOffsetSeconds,
+          fallbackTime: current.observedAt,
+          now: new Date(nowTick),
+        });
+        if (riseMin === null || setMin === null || obsMin === null) {
+          return null;
+        }
         const solar = computeSolarState(
-          current.observedAt,
+          minutesToHm(obsMin),
           todaySunrise,
           todaySunset,
         );
-        if (riseMin === null || setMin === null || obsMin === null || !solar) {
+        if (!solar) {
           return null;
         }
 
         const svgW = 800;
         const horizonY = 60;
-        const midMin = (riseMin + setMin) / 2;
-        const halfDay = Math.max(1, (setMin - riseMin) / 2);
+        const midMin = (riseMin + solar.daylightMinutes / 2) % 1440;
+        const halfDay = Math.max(1, solar.daylightMinutes / 2);
         const horizonCos = Math.cos((halfDay / 1440) * Math.PI * 2);
         const maxAbove = Math.max(0.05, 1 - horizonCos);
         const maxBelow = Math.max(0.05, 1 + horizonCos);
 
+        const deltaMod = (a: number, b: number) => {
+          let d = (((a - b) % 1440) + 1440) % 1440;
+          if (d > 720) d -= 1440;
+          return d;
+        };
+
         const getSolarY = (minute: number) => {
           const raw =
-            Math.cos(((minute - midMin) / 1440) * Math.PI * 2) - horizonCos;
+            Math.cos((deltaMod(minute, midMin) / 1440) * Math.PI * 2) - horizonCos;
           return raw >= 0
             ? horizonY - (raw / maxAbove) * 44
             : horizonY + (-raw / maxBelow) * 34;
@@ -680,11 +1057,15 @@ export function HomePage({
         const horizonPctY = (horizonY / 110) * 100;
 
         const nextEventLabel = solar.isDaytime
-          ? t(
-              isZh,
-              `距日落 ${formatDaylightDuration(Math.max(0, setMin - obsMin), isZh)}`,
-              `Sunset in ${formatDaylightDuration(Math.max(0, setMin - obsMin), isZh)}`,
-            )
+          ? (() => {
+              const minsToSet =
+                obsMin <= setMin ? setMin - obsMin : 1440 - obsMin + setMin;
+              return t(
+                isZh,
+                `距日落 ${formatDaylightDuration(minsToSet, isZh)}`,
+                `Sunset in ${formatDaylightDuration(minsToSet, isZh)}`,
+              );
+            })()
           : (() => {
               const minsToRise =
                 obsMin < riseMin ? riseMin - obsMin : 1440 - obsMin + riseMin;
@@ -713,7 +1094,13 @@ export function HomePage({
                 </div>
               </div>
 
-              <div className="rounded-xl border border-current/12 bg-black/15 px-4 pt-3 pb-3.5 backdrop-blur-sm">
+              <div
+                className={`rounded-xl border px-4 pt-3 pb-3.5 backdrop-blur-sm ${
+                  isLightText
+                    ? "border-current/12 bg-black/15"
+                    : "border-slate-900/12 bg-white/55"
+                }`}
+              >
                 <div className="relative h-28 w-full">
                   <svg
                     viewBox="0 0 800 110"
@@ -845,6 +1232,14 @@ export function HomePage({
             : t(isZh, "天气数据：Open-Meteo", "Weather data: Open-Meteo")}
         </a>
       </div>
+
+      {radarOpen && (
+        <RadarMapModal
+          location={location}
+          isZh={isZh}
+          onClose={() => setRadarOpen(false)}
+        />
+      )}
     </div>
   );
 }

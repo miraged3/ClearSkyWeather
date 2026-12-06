@@ -213,73 +213,61 @@ export async function reverseGeocodeCoordinates(
   return null;
 }
 
-function parseFiniteCoordinates(
-  rawLat: unknown,
-  rawLon: unknown,
-): { latitude: number; longitude: number } | null {
-  const latitude = Number(rawLat);
-  const longitude = Number(rawLon);
-  if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
-    return { latitude, longitude };
+export type GeolocationErrorCode =
+  | "permission-denied"
+  | "unavailable"
+  | "timeout";
+
+export class GeolocationError extends Error {
+  readonly code: GeolocationErrorCode;
+
+  constructor(code: GeolocationErrorCode, message?: string) {
+    super(message ?? code);
+    this.name = "GeolocationError";
+    this.code = code;
   }
-  return null;
 }
 
-/**
- * Resolves approximate coordinates via public IP geolocation endpoints.
- */
-export async function fetchIpCoordinates(): Promise<{
+export function getGeolocationErrorMessage(err: unknown, isZh: boolean): string {
+  if (err instanceof GeolocationError && err.code === "permission-denied") {
+    return t(
+      isZh,
+      "未开启定位权限，请在系统设置中允许位置访问或手动搜索城市。",
+      "Location permission is disabled. Allow location access in system settings or search for a city manually.",
+    );
+  }
+  if (err instanceof GeolocationError && err.code === "timeout") {
+    return t(
+      isZh,
+      "获取当前位置超时，请稍后重试或手动搜索城市。",
+      "Timed out getting your current location. Try again or search manually.",
+    );
+  }
+  return t(
+    isZh,
+    "暂时无法获取当前位置，请检查定位服务或手动搜索城市。",
+    "Could not get your current location. Check location services or search manually.",
+  );
+}
+
+async function getRawCoordinates(): Promise<{
   latitude: number;
   longitude: number;
 }> {
-  try {
-    const res = await fetchWithTimeout("https://get.geojs.io/v1/ip/geo.json");
-    if (res.ok) {
-      const data = (await res.json()) as {
-        latitude?: string | number;
-        longitude?: string | number;
-      };
-      const coords = parseFiniteCoordinates(data.latitude, data.longitude);
-      if (coords) return coords;
-    }
-  } catch {
-    // Fall through to secondary IP geolocation provider
-  }
-
-  try {
-    const res = await fetchWithTimeout("https://ipwho.is/");
-    if (res.ok) {
-      const data = (await res.json()) as {
-        success?: boolean;
-        latitude?: string | number;
-        longitude?: string | number;
-      };
-      if (data.success !== false) {
-        const coords = parseFiniteCoordinates(data.latitude, data.longitude);
-        if (coords) return coords;
-      }
-    }
-  } catch {
-    // Both providers failed
-  }
-
-  throw new Error("IP geolocation failed");
-}
-
-async function getRawCoordinates(
-  _isZh: boolean,
-): Promise<{ latitude: number; longitude: number }> {
   if (isTauriRuntime()) {
     try {
       return await invoke<{ latitude: number; longitude: number }>(
         "get_device_location",
       );
     } catch (err) {
-      console.warn(
-        "Native geolocation failed, falling back to IP geolocation:",
-        err,
-      );
-      return fetchIpCoordinates();
+      const msg = String(err).toLowerCase();
+      if (msg.includes("denied") || msg.includes("permission")) {
+        throw new GeolocationError("permission-denied", String(err));
+      }
+      if (msg.includes("timed out") || msg.includes("timeout")) {
+        throw new GeolocationError("timeout", String(err));
+      }
+      throw new GeolocationError("unavailable", String(err));
     }
   }
 
@@ -300,18 +288,25 @@ async function getRawCoordinates(
         longitude: position.coords.longitude,
       };
     } catch (err) {
-      console.warn(
-        "Browser geolocation failed, falling back to IP geolocation:",
-        err,
-      );
+      const geoErr = err as { code?: number; message?: string };
+      if (geoErr?.code === 1) {
+        throw new GeolocationError("permission-denied", geoErr.message);
+      }
+      if (geoErr?.code === 3) {
+        throw new GeolocationError("timeout", geoErr.message);
+      }
+      throw new GeolocationError("unavailable", geoErr?.message);
     }
   }
 
-  return fetchIpCoordinates();
+  throw new GeolocationError(
+    "unavailable",
+    "Device geolocation is unavailable",
+  );
 }
 
 export async function locateCurrentCity(isZh: boolean): Promise<WeatherLocation> {
-  const { latitude: lat, longitude: lon } = await getRawCoordinates(isZh);
+  const { latitude: lat, longitude: lon } = await getRawCoordinates();
 
   const resolved = await reverseGeocodeCoordinates(lat, lon, isZh);
 

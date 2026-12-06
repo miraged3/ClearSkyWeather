@@ -6,6 +6,7 @@ import {
   CheckSquare,
   Droplets,
   Gauge,
+  GripVertical,
   Loader2,
   Navigation,
   Radio,
@@ -24,12 +25,16 @@ import {
   getWeather,
   searchCities,
 } from "../services/weatherFacade";
-import { locateCurrentCity } from "../services/geolocation";
+import {
+  getGeolocationErrorMessage,
+  locateCurrentCity,
+} from "../services/geolocation";
 import { PwsStationModal } from "./PwsStationModal";
 import {
   formatPressure,
   formatTemperature,
   formatTemperatureRange,
+  formatWindSpeed,
   getWeatherIconPath,
 } from "../utils/formatters";
 import { t } from "../i18n/strings";
@@ -40,6 +45,7 @@ interface CitiesPageProps {
   preferences: AppPreferences;
   isZh: boolean;
   isLightText: boolean;
+  focusSearchTrigger?: number;
   onSelectLocation: (location: WeatherLocation) => void;
   onAddAndSelectLocation: (location: WeatherLocation) => void;
   onRemoveLocation: (id: string) => void;
@@ -64,6 +70,7 @@ export function CitiesPage({
   preferences,
   isZh,
   isLightText,
+  focusSearchTrigger = 0,
   onSelectLocation,
   onAddAndSelectLocation,
   onRemoveLocation,
@@ -77,18 +84,21 @@ export function CitiesPage({
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const searchBoxRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [isLocating, setIsLocating] = useState(false);
   const [status, setStatus] = useState("");
   const [isRefreshingAll, setIsRefreshingAll] = useState(false);
   const [isManaging, setIsManaging] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
   const [editingPwsLocation, setEditingPwsLocation] =
     useState<WeatherLocation | null>(null);
   const [rows, setRows] = useState<Record<string, CityRowState>>(() => {
     const initial: Record<string, CityRowState> = {};
     for (const loc of savedLocations) {
       initial[loc.id] = {
-        snapshot: getCachedWeather(loc, preferences),
+        snapshot: getCachedWeather(loc, preferences, isZh),
         isLoading: true,
         error: false,
       };
@@ -112,7 +122,8 @@ export function CitiesPage({
             ...prev,
             [loc.id]: {
               snapshot:
-                prev[loc.id]?.snapshot ?? getCachedWeather(loc, preferences),
+                prev[loc.id]?.snapshot ??
+                getCachedWeather(loc, preferences, isZh),
               isLoading: true,
               error: false,
             },
@@ -154,6 +165,12 @@ export function CitiesPage({
     void loadAll(false, controller.signal);
     return () => controller.abort();
   }, [loadAll]);
+
+  useEffect(() => {
+    if (focusSearchTrigger > 0) {
+      searchInputRef.current?.focus();
+    }
+  }, [focusSearchTrigger]);
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
@@ -239,14 +256,8 @@ export function CitiesPage({
     try {
       const loc = await locateCurrentCity(isZh);
       onAddAndSelectLocation(loc);
-    } catch {
-      setStatus(
-        t(
-          isZh,
-          "暂时无法获取当前位置，请检查定位权限或手动搜索城市。",
-          "Could not get your current location. Check permissions or search manually.",
-        ),
-      );
+    } catch (err) {
+      setStatus(getGeolocationErrorMessage(err, isZh));
     } finally {
       setIsLocating(false);
     }
@@ -287,6 +298,19 @@ export function CitiesPage({
     const [item] = next.splice(index, 1);
     next.splice(target, 0, item);
     onReorderLocations(next);
+  };
+
+  const handleDropReorder = (targetId: string) => {
+    if (!draggedId || draggedId === targetId) return;
+    const fromIdx = savedLocations.findIndex((l) => l.id === draggedId);
+    const toIdx = savedLocations.findIndex((l) => l.id === targetId);
+    if (fromIdx === -1 || toIdx === -1) return;
+    const next = [...savedLocations];
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    onReorderLocations(next);
+    setDraggedId(null);
+    setDragOverId(null);
   };
 
   const cardSurface = isLightText
@@ -331,6 +355,7 @@ export function CitiesPage({
               >
                 <Search className="mr-2 h-3.5 w-3.5 shrink-0 opacity-70" />
                 <input
+                  ref={searchInputRef}
                   type="text"
                   value={query}
                   onFocus={() => {
@@ -504,12 +529,44 @@ export function CitiesPage({
           const today = snap?.daily[0];
           const isCurrent = loc.id === activeLocationId;
           const isSelected = selectedIds.has(loc.id);
+          const isDropTarget = dragOverId === loc.id && draggedId !== loc.id;
 
           return (
             <div
               key={loc.id}
+              draggable={isManaging}
+              onDragStart={(e) => {
+                if (!isManaging) return;
+                setDraggedId(loc.id);
+                e.dataTransfer.effectAllowed = "move";
+                e.dataTransfer.setData("text/plain", loc.id);
+              }}
+              onDragOver={(e) => {
+                if (!isManaging || !draggedId || draggedId === loc.id) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = "move";
+                setDragOverId(loc.id);
+              }}
+              onDragLeave={() => {
+                if (dragOverId === loc.id) setDragOverId(null);
+              }}
+              onDrop={(e) => {
+                if (!isManaging) return;
+                e.preventDefault();
+                handleDropReorder(loc.id);
+              }}
+              onDragEnd={() => {
+                setDraggedId(null);
+                setDragOverId(null);
+              }}
               style={{ animationDelay: `${index * 35}ms` }}
-              className={`animate-fade-up flex items-center justify-between gap-2 px-4 py-3.5 transition-colors sm:px-5 ${rowHover}`}
+              className={`animate-fade-up flex items-center justify-between gap-2 px-4 py-3.5 transition-colors sm:px-5 ${rowHover} ${
+                isDropTarget
+                  ? isLightText
+                    ? "bg-sky-400/15 ring-1 ring-inset ring-sky-300/60"
+                    : "bg-sky-500/12 ring-1 ring-inset ring-sky-600/50"
+                  : ""
+              } ${draggedId === loc.id ? "opacity-55" : ""}`}
             >
               <button
                 type="button"
@@ -518,20 +575,26 @@ export function CitiesPage({
                 }
                 className="flex min-w-0 flex-1 items-center justify-between gap-4 text-left"
               >
-                {/* Left: Checkbox (when managing) + City & Condition */}
+                {/* Left: Drag handle + Checkbox (when managing) + City & Condition */}
                 <div className="flex min-w-0 flex-1 items-center gap-3">
                   {isManaging && (
-                    <span
-                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
-                        isSelected
-                          ? "border-sky-400 bg-sky-500 text-white"
-                          : isLightText
-                            ? "border-white/30 bg-white/5"
-                            : "border-slate-900/25 bg-white/50"
-                      }`}
-                    >
-                      {isSelected && <Check className="h-3.5 w-3.5" />}
-                    </span>
+                    <>
+                      <GripVertical
+                        className="h-4 w-4 shrink-0 cursor-grab opacity-55 active:cursor-grabbing"
+                        aria-hidden="true"
+                      />
+                      <span
+                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
+                          isSelected
+                            ? "border-sky-400 bg-sky-500 text-white"
+                            : isLightText
+                              ? "border-white/30 bg-white/5"
+                              : "border-slate-900/25 bg-white/50"
+                        }`}
+                      >
+                        {isSelected && <Check className="h-3.5 w-3.5" />}
+                      </span>
+                    </>
                   )}
 
                   <div className="min-w-0 flex-1">
@@ -591,7 +654,11 @@ export function CitiesPage({
                         title={t(isZh, "风速", "Wind")}
                       >
                         <Wind className="h-3.5 w-3.5 opacity-70" />
-                        {Math.round(current.windSpeedKmh)} km/h
+                        {formatWindSpeed(
+                          current.windSpeedKmh,
+                          preferences.windSpeedUnit,
+                          isZh,
+                        )}
                       </span>
                     )}
                     {current.pressureHpa !== undefined && (

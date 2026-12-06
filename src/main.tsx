@@ -15,7 +15,12 @@ document.addEventListener("contextmenu", (e) => {
 });
 
 document.addEventListener("dragstart", (e) => {
-  if (isEditableTarget(e.target)) return;
+  if (
+    isEditableTarget(e.target) ||
+    (e.target as HTMLElement | null)?.closest("[draggable='true']")
+  ) {
+    return;
+  }
   e.preventDefault();
 });
 
@@ -43,7 +48,13 @@ document.addEventListener("gesturechange", (e) => e.preventDefault(), { passive:
 document.addEventListener("keydown", (e) => {
   const key = e.key.toLowerCase();
 
-  if (key === "f3" || key === "f5") {
+  if (key === "f5") {
+    e.preventDefault();
+    window.dispatchEvent(new CustomEvent("clearsky:refresh"));
+    return;
+  }
+
+  if (key === "f3") {
     e.preventDefault();
     return;
   }
@@ -59,7 +70,19 @@ document.addEventListener("keydown", (e) => {
       return;
     }
 
-    if (["f", "g", "p", "r", "s", "u", "+", "-", "=", "0"].includes(key)) {
+    if (key === "r") {
+      e.preventDefault();
+      window.dispatchEvent(new CustomEvent("clearsky:refresh"));
+      return;
+    }
+
+    if (key === "f") {
+      e.preventDefault();
+      window.dispatchEvent(new CustomEvent("clearsky:search"));
+      return;
+    }
+
+    if (["g", "p", "s", "u", "+", "-", "=", "0"].includes(key)) {
       e.preventDefault();
     }
   }

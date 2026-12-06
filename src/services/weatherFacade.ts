@@ -5,6 +5,7 @@ import type {
   WeatherSnapshot,
 } from "../types/weather";
 import { fetchWeatherSnapshot, searchLocations } from "./openMeteo";
+import { logError, logInfo } from "./logger";
 import { fetchPwsCurrentObservation, mergePwsObservation } from "./pws";
 import {
   fetchQWeatherSnapshot,
@@ -23,6 +24,11 @@ export interface WeatherResult {
   isStale: boolean;
 }
 
+export interface CachedWeatherEntry {
+  snapshot: WeatherSnapshot;
+  isFresh: boolean;
+}
+
 export function getEffectiveProviderId(prefs: AppPreferences): WeatherProviderId {
   if (
     prefs.providerId === "qweather" &&
@@ -34,12 +40,32 @@ export function getEffectiveProviderId(prefs: AppPreferences): WeatherProviderId
   return "open-meteo";
 }
 
+export function getCachedWeatherEntry(
+  location: WeatherLocation,
+  prefs: AppPreferences,
+  isZh: boolean,
+): CachedWeatherEntry | null {
+  const providerId = getEffectiveProviderId(prefs);
+  const record = getCachedSnapshot(
+    providerId,
+    location.id,
+    isZh,
+    location.pwsStationId,
+  );
+  if (!record) return null;
+  return {
+    snapshot: record.snapshot,
+    isFresh: isSnapshotFresh(record),
+  };
+}
+
 export function getCachedWeather(
   location: WeatherLocation,
   prefs: AppPreferences,
+  isZh: boolean,
 ): WeatherSnapshot | null {
-  const providerId = getEffectiveProviderId(prefs);
-  return getCachedSnapshot(providerId, location.id, location.pwsStationId)?.snapshot ?? null;
+  const entry = getCachedWeatherEntry(location, prefs, isZh);
+  return entry?.isFresh ? entry.snapshot : null;
 }
 
 export async function getWeather(
@@ -49,7 +75,12 @@ export async function getWeather(
   options?: { forceRefresh?: boolean; signal?: AbortSignal },
 ): Promise<WeatherResult> {
   const providerId = getEffectiveProviderId(prefs);
-  const cached = getCachedSnapshot(providerId, location.id, location.pwsStationId);
+  const cached = getCachedSnapshot(
+    providerId,
+    location.id,
+    isZh,
+    location.pwsStationId,
+  );
 
   if (!options?.forceRefresh && cached && isSnapshotFresh(cached)) {
     return {
@@ -60,6 +91,10 @@ export async function getWeather(
   }
 
   try {
+    logInfo(
+      "weather",
+      `Requesting ${providerId} for ${location.displayName} (${location.id})`,
+    );
     let snapshot =
       providerId === "qweather"
         ? await fetchQWeatherSnapshot(
@@ -87,19 +122,22 @@ export async function getWeather(
       }
     }
 
-    saveCachedSnapshot(snapshot);
+    saveCachedSnapshot(snapshot, isZh);
     return {
       snapshot,
       isFromCache: false,
       isStale: false,
     };
   } catch (err) {
-    if ((err as Error).name !== "AbortError" && cached) {
-      return {
-        snapshot: cached.snapshot,
-        isFromCache: true,
-        isStale: true,
-      };
+    if ((err as Error).name !== "AbortError") {
+      logError("weather", `Provider ${providerId} failed for ${location.id}`, err);
+      if (cached) {
+        return {
+          snapshot: cached.snapshot,
+          isFromCache: true,
+          isStale: true,
+        };
+      }
     }
     throw err;
   }

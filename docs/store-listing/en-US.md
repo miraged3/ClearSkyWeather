@@ -6,17 +6,15 @@ ClearSky Weather
 
 ## Description
 
-Required software: Microsoft .NET 10.0 Desktop Runtime.
+ClearSky Weather is a clean, lightweight weather app designed for Windows. Built with Tauri and React, it presents the information you need in a calm, readable interface that adapts to current conditions.
 
-ClearSky Weather is a clean, native weather app designed for Windows. It presents the information you need in a calm, readable interface that adapts to current conditions.
+View current temperature and conditions, feels-like temperature, humidity, wind and gusts, precipitation and rain chance, sea-level pressure, UV index, visibility, dew point, and cloud cover. Plan ahead with a 24-hour hourly forecast and a seven-day forecast (list or chart view), follow the live sunrise and sunset trajectory, and check air quality information, weather alerts, and optional Windows toast notifications when supported by your selected data provider.
 
-View current temperature and conditions, feels-like temperature, humidity, wind, precipitation, pressure, and visibility. Plan ahead with a 24-hour hourly forecast and a seven-day forecast, and check air quality information and weather alerts when they are available from your selected data provider.
+Search for cities, save multiple locations with live summaries, or optionally use Windows location access to follow the weather near your device.
 
-Search for cities, save multiple locations, or optionally use Windows location access to follow the weather near your device. Saved cities include live weather summaries, making it easy to compare conditions and switch locations.
+Weather-aware backgrounds and optional WebGL atmospheric effects bring the forecast to life without distracting from the data. You can also upload and crop your own 16:9 background image, switch between System, Light, and Dark themes, choose Celsius or Fahrenheit, and customize pressure, wind speed, and precipitation units.
 
-Weather-aware backgrounds bring the forecast to life without distracting from the data. You can also choose and crop your own background image, switch between Celsius and Fahrenheit, and use light, dark, or system themes.
-
-ClearSky Weather works in English and Simplified Chinese. No account is required. Open-Meteo is available by default without an API key, while advanced users can optionally configure QWeather. Recent weather data is cached locally so the latest available information can still be shown when the network is unavailable.
+ClearSky Weather works in English and Simplified Chinese. No account is required. Open-Meteo is available by default without an API key, while advanced users can optionally configure QWeather (with weather alerts) or overlay Weather Underground Personal Weather Station (PWS) observations. Recent weather data is cached locally for fast startup and offline fallback.
 
 Weather forecasts, air quality information, and alerts are provided for informational purposes. For decisions involving personal safety or property, always follow guidance from local authorities.
 
@@ -26,20 +24,20 @@ Leave blank for the first submission.
 
 ## Product features
 
-1. Current conditions with feels-like temperature, humidity, wind, precipitation, pressure, and visibility
-2. 24-hour hourly forecast and seven-day forecast
-3. Air quality data, primary pollutants, and health guidance
-4. Weather alerts and Windows notifications when supported by the selected data provider
-5. City search, saved locations, and live weather summaries
-6. Optional device location through Windows location permission
-7. Weather-aware backgrounds and custom background images
-8. Celsius and Fahrenheit temperature units
-9. Light, dark, and system themes
-10. English and Simplified Chinese interfaces with local offline caching
+1. Current conditions with feels-like temperature, humidity, wind, gusts, precipitation, UV index, visibility, dew point, pressure, and cloud cover
+2. 2-hour minutely precipitation chart and interactive precipitation radar map
+3. 24-hour hourly forecast and expandable 7-day forecast (list and dual-line chart views) with precipitation probability
+4. Sunrise and sunset trajectory with real-time target-city clock
+5. Air quality data (US AQI / CN AQI toggle) with full pollutants (PM2.5, PM10, O₃, NO₂, SO₂, CO)
+6. Weather alerts with specialized icons and optional Windows notifications (QWeather)
+7. Optional Weather Underground Personal Weather Station (PWS) observation overlay
+8. City search, drag-and-drop reordering, live summaries, and optional Windows location access
+9. Weather-aware backgrounds, WebGL atmospheric effects, custom 16:9 background cropping, and Auto/Light/Dark themes
+10. System tray live temperature & city switcher, window state memory, launch at startup, and bilingual UI
 
 ## Short description
 
-A clean, native Windows weather app with current conditions, hourly and seven-day forecasts, air quality, alerts, saved cities, optional location, and adaptive backgrounds. No account required.
+A clean, lightweight Windows weather app with current conditions, hourly and seven-day forecasts, air quality, alerts, saved cities, optional location, PWS support, and adaptive backgrounds. No account required.
 
 ## Short title
 
@@ -76,7 +74,7 @@ Mirage
 ## Images for the initial submission
 
 - Desktop screenshot: `screenshots/01-current-weather.png`
-- 1:1 app tile icon (300 × 300): `src/ClearSky.Weather/Assets/Square150x150Logo.scale-200.png`
+- 1:1 app tile icon: `src-tauri/icons/Square150x150Logo.png`
 - 9:16 poster art, 1:1 box art, trailers, hero art, and Xbox images: leave blank for the initial Windows Desktop submission.
 
 The supplied screenshot is an authentic Simplified Chinese view of the bilingual app. For the best English listing, replace or supplement it with English UI screenshots before publication.

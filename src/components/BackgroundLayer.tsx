@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import type { WeatherCondition } from "../types/weather";
+import type { AppTheme, WeatherCondition } from "../types/weather";
 import { WeatherEffectsCanvas } from "./WeatherEffectsCanvas";
 
 interface BackgroundLayerProps {
   imageUrl: string;
+  theme?: AppTheme;
   condition?: WeatherCondition;
   isDay?: boolean;
   windSpeedKmh?: number;
@@ -15,6 +16,7 @@ interface BackgroundLayerProps {
 
 export function BackgroundLayer({
   imageUrl,
+  theme = "system",
   condition,
   isDay = true,
   windSpeedKmh,
@@ -25,7 +27,7 @@ export function BackgroundLayer({
 }: BackgroundLayerProps) {
   const [activeUrl, setActiveUrl] = useState(imageUrl);
   const [incomingUrl, setIncomingUrl] = useState<string | null>(null);
-  const [isLightText, setIsLightText] = useState(true);
+  const [imageIsLightText, setImageIsLightText] = useState(true);
 
   useEffect(() => {
     if (imageUrl === activeUrl) return;
@@ -59,21 +61,38 @@ export function BackgroundLayer({
             0.0722 * (data[i + 2] / 255);
         }
         const avg = sum / (data.length / 4);
-        const light = avg <= 0.78;
-        setIsLightText(light);
-        onContrastChange?.(light);
+        setImageIsLightText(avg <= 0.78);
       } catch {
-        setIsLightText(true);
-        onContrastChange?.(true);
+        setImageIsLightText(true);
       }
     };
     img.src = imageUrl;
     return () => {
       cancelled = true;
     };
-  }, [imageUrl, onContrastChange]);
+  }, [imageUrl]);
+
+  const isLightText =
+    theme === "dark" ? true : theme === "light" ? false : imageIsLightText;
+
+  useEffect(() => {
+    onContrastChange?.(isLightText);
+  }, [isLightText, onContrastChange]);
 
   const isAnimatedStorm = animationsEnabled && condition === "thunderstorm";
+
+  const scrimClass =
+    theme === "dark"
+      ? imageIsLightText
+        ? "bg-black/24"
+        : "bg-slate-950/42"
+      : theme === "light"
+        ? imageIsLightText
+          ? "bg-white/35"
+          : "bg-white/15"
+        : isLightText
+          ? "bg-black/22"
+          : "bg-white/15";
 
   return (
     <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-slate-950">
@@ -105,11 +124,7 @@ export function BackgroundLayer({
         />
       )}
       <div
-        className={
-          isLightText
-            ? "absolute inset-0 bg-black/22 transition-colors duration-500"
-            : "absolute inset-0 bg-white/15 transition-colors duration-500"
-        }
+        className={`absolute inset-0 transition-colors duration-500 ${scrimClass}`}
       />
     </div>
   );
