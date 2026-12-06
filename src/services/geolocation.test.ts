@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   fetchIpCoordinates,
   formatReverseGeocodedName,
+  isPlaceholderLocationName,
   locateCurrentCity,
+  reverseGeocodeCoordinates,
 } from "./geolocation";
 
 afterEach(() => {
@@ -146,5 +148,93 @@ describe("locateCurrentCity", () => {
       country: "China",
       isDeviceLocation: true,
     });
+  });
+
+  it("uses Nominatim fallback in locateCurrentCity when BigDataCloud fails", async () => {
+    vi.stubGlobal("navigator", {});
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ latitude: "31.0437", longitude: "121.5289" }),
+          { status: 200 },
+        ),
+      )
+      .mockRejectedValueOnce(new Error("bigdatacloud timeout"))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            address: {
+              city: "闵行区",
+              state: "上海市",
+              country: "中国",
+            },
+          }),
+          { status: 200 },
+        ),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(locateCurrentCity(true)).resolves.toEqual({
+      id: "31.0437,121.5289",
+      displayName: "上海市 闵行区",
+      latitude: 31.0437,
+      longitude: 121.5289,
+      timeZoneId: "auto",
+      administrativeArea: "上海市",
+      country: "中国",
+      isDeviceLocation: true,
+    });
+  });
+});
+
+describe("isPlaceholderLocationName", () => {
+  it("recognizes empty and generic fallback names", () => {
+    expect(isPlaceholderLocationName("")).toBe(true);
+    expect(isPlaceholderLocationName("  当前位置  ")).toBe(true);
+    expect(isPlaceholderLocationName("Current location")).toBe(true);
+    expect(isPlaceholderLocationName("上海市 闵行区")).toBe(false);
+  });
+});
+
+describe("reverseGeocodeCoordinates", () => {
+  it("falls back to Nominatim when BigDataCloud returns non-ok status", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response("rate limited", { status: 429 }))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            address: {
+              city: "Sydney",
+              state: "New South Wales",
+              country: "Australia",
+            },
+          }),
+          { status: 200 },
+        ),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      reverseGeocodeCoordinates(-33.8688, 151.2093, false),
+    ).resolves.toEqual({
+      displayName: "Sydney",
+      administrativeArea: "New South Wales",
+      country: "Australia",
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("returns null when both BigDataCloud and Nominatim fail", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("network error"))
+      .mockResolvedValueOnce(new Response("error", { status: 503 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      reverseGeocodeCoordinates(31.0437, 121.5289, true),
+    ).resolves.toBeNull();
   });
 });

@@ -19,6 +19,10 @@ import {
   getEffectiveProviderId,
   getWeather,
 } from "./services/weatherFacade";
+import {
+  isPlaceholderLocationName,
+  reverseGeocodeCoordinates,
+} from "./services/geolocation";
 import { getWeatherBackgroundPath } from "./utils/formatters";
 import { resolveIsZh, t } from "./i18n/strings";
 import { BackgroundLayer } from "./components/BackgroundLayer";
@@ -52,6 +56,48 @@ export function App() {
     savedLocations.find((l) => l.id === activeLocationId) ?? savedLocations[0];
   const effectiveProvider = getEffectiveProviderId(preferences);
 
+  const resolvePendingLocationName = useCallback(
+    async (loc: WeatherLocation, signal?: AbortSignal) => {
+      if (!loc.isDeviceLocation || !isPlaceholderLocationName(loc.displayName)) {
+        return;
+      }
+
+      const resolved = await reverseGeocodeCoordinates(
+        loc.latitude,
+        loc.longitude,
+        isZh,
+        signal,
+      );
+      if (signal?.aborted || !resolved) return;
+
+      setSavedLocations((prev) => {
+        let changed = false;
+        const next = prev.map((item) => {
+          if (
+            item.id === loc.id &&
+            isPlaceholderLocationName(item.displayName)
+          ) {
+            changed = true;
+            return {
+              ...item,
+              displayName: resolved.displayName,
+              administrativeArea:
+                resolved.administrativeArea ?? item.administrativeArea,
+              country: resolved.country ?? item.country,
+            };
+          }
+          return item;
+        });
+        if (changed) {
+          saveSavedLocations(next);
+          return next;
+        }
+        return prev;
+      });
+    },
+    [isZh],
+  );
+
   const loadWeather = useCallback(
     async (
       loc: WeatherLocation,
@@ -61,6 +107,10 @@ export function App() {
       const cached = getCachedWeather(loc, preferences);
       if (cached) {
         setSnapshot(cached);
+      }
+
+      if (forceRefresh) {
+        void resolvePendingLocationName(loc, signal);
       }
 
       setIsLoading(true);
@@ -92,8 +142,28 @@ export function App() {
         }
       }
     },
-    [isZh, preferences],
+    [isZh, preferences, resolvePendingLocationName],
   );
+
+  useEffect(() => {
+    if (
+      !activeLocation ||
+      !activeLocation.isDeviceLocation ||
+      !isPlaceholderLocationName(activeLocation.displayName)
+    ) {
+      return;
+    }
+    const controller = new AbortController();
+    void resolvePendingLocationName(activeLocation, controller.signal);
+    return () => controller.abort();
+  }, [
+    activeLocation?.id,
+    activeLocation?.isDeviceLocation,
+    activeLocation?.displayName,
+    activeLocation?.latitude,
+    activeLocation?.longitude,
+    resolvePendingLocationName,
+  ]);
 
   useEffect(() => {
     if (!activeLocation) return;
@@ -146,6 +216,9 @@ export function App() {
               ? {
                   ...item,
                   displayName: loc.displayName,
+                  administrativeArea:
+                    loc.administrativeArea ?? item.administrativeArea,
+                  country: loc.country ?? item.country,
                   isDeviceLocation: loc.isDeviceLocation ?? item.isDeviceLocation,
                 }
               : item,

@@ -33,6 +33,7 @@ import {
   parseTimeMinutes,
 } from "../utils/formatters";
 import { getAqiMeta, t } from "../i18n/strings";
+import { isPlaceholderLocationName } from "../services/geolocation";
 import { WeatherLottieIcon } from "./WeatherLottieIcon";
 
 interface HomePageProps {
@@ -193,7 +194,8 @@ export function HomePage({
             {location.displayName}
           </h1>
           <div className="mt-1 flex items-center gap-2 text-xs opacity-75">
-            {location.isDeviceLocation && (
+            {location.isDeviceLocation &&
+              !isPlaceholderLocationName(location.displayName) && (
               <>
                 <Navigation className="h-3 w-3" />
                 <span>{t(isZh, "当前位置", "Current location")}</span>

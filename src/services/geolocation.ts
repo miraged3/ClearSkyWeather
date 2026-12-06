@@ -52,14 +52,165 @@ export function formatReverseGeocodedName(
 async function fetchWithTimeout(
   url: string,
   timeoutMs = 8000,
+  signal?: AbortSignal,
 ): Promise<Response> {
   const controller = new AbortController();
+  const onAbort = () => controller.abort();
+  if (signal?.aborted) {
+    controller.abort();
+  } else {
+    signal?.addEventListener("abort", onAbort, { once: true });
+  }
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     return await fetch(url, { signal: controller.signal });
   } finally {
     clearTimeout(timer);
+    signal?.removeEventListener("abort", onAbort);
   }
+}
+
+export interface ReverseGeocodedPlace {
+  displayName: string;
+  administrativeArea?: string;
+  country?: string;
+}
+
+export function isPlaceholderLocationName(name: string): boolean {
+  const normalized = name.trim().toLowerCase();
+  return (
+    normalized.length === 0 ||
+    normalized === "当前位置" ||
+    normalized === "current location"
+  );
+}
+
+async function reverseGeocodeWithBigDataCloud(
+  lat: number,
+  lon: number,
+  isZh: boolean,
+  signal?: AbortSignal,
+): Promise<ReverseGeocodedPlace | null> {
+  const url = new URL(
+    "https://api.bigdatacloud.net/data/reverse-geocode-client",
+  );
+  url.searchParams.set("latitude", String(lat));
+  url.searchParams.set("longitude", String(lon));
+  url.searchParams.set("localityLanguage", isZh ? "zh-Hans" : "en");
+
+  const res = await fetchWithTimeout(url.toString(), 8000, signal);
+  if (!res.ok) return null;
+
+  const data = (await res.json()) as {
+    city?: string;
+    locality?: string;
+    principalSubdivision?: string;
+    countryName?: string;
+  };
+  const displayName = formatReverseGeocodedName(data, isZh);
+  if (!displayName || isPlaceholderLocationName(displayName)) return null;
+
+  return {
+    displayName,
+    administrativeArea: data.principalSubdivision?.trim() || undefined,
+    country: data.countryName?.trim() || undefined,
+  };
+}
+
+async function reverseGeocodeWithNominatim(
+  lat: number,
+  lon: number,
+  isZh: boolean,
+  signal?: AbortSignal,
+): Promise<ReverseGeocodedPlace | null> {
+  const url = new URL("https://nominatim.openstreetmap.org/reverse");
+  url.searchParams.set("format", "jsonv2");
+  url.searchParams.set("lat", String(lat));
+  url.searchParams.set("lon", String(lon));
+  url.searchParams.set("zoom", "10");
+  url.searchParams.set("accept-language", isZh ? "zh-CN" : "en");
+
+  const res = await fetchWithTimeout(url.toString(), 8000, signal);
+  if (!res.ok) return null;
+
+  const data = (await res.json()) as {
+    name?: string;
+    address?: {
+      city?: string;
+      municipality?: string;
+      town?: string;
+      village?: string;
+      county?: string;
+      city_district?: string;
+      district?: string;
+      suburb?: string;
+      state?: string;
+      region?: string;
+      country?: string;
+    };
+  };
+
+  const addr = data.address ?? {};
+  const state = addr.state?.trim() || addr.region?.trim() || "";
+  const rawCity =
+    addr.city?.trim() ||
+    addr.municipality?.trim() ||
+    addr.town?.trim() ||
+    addr.village?.trim() ||
+    addr.county?.trim() ||
+    "";
+  const rawLocality =
+    addr.city_district?.trim() ||
+    addr.district?.trim() ||
+    addr.suburb?.trim() ||
+    "";
+
+  const isChineseMunicipalityDistrict =
+    isZh &&
+    state.endsWith("市") &&
+    rawCity.length > 0 &&
+    rawCity !== state &&
+    rawLocality.length === 0;
+
+  const city = isChineseMunicipalityDistrict
+    ? state
+    : rawCity || data.name?.trim() || "";
+  const locality = isChineseMunicipalityDistrict ? rawCity : rawLocality;
+
+  const displayName = formatReverseGeocodedName(
+    { city, locality, principalSubdivision: state },
+    isZh,
+  );
+  if (!displayName || isPlaceholderLocationName(displayName)) return null;
+
+  return {
+    displayName,
+    administrativeArea: state || undefined,
+    country: addr.country?.trim() || undefined,
+  };
+}
+
+/**
+ * Resolves a human-readable place name from coordinates using BigDataCloud
+ * with an OpenStreetMap Nominatim fallback.
+ */
+export async function reverseGeocodeCoordinates(
+  lat: number,
+  lon: number,
+  isZh: boolean,
+  signal?: AbortSignal,
+): Promise<ReverseGeocodedPlace | null> {
+  const providers = [reverseGeocodeWithBigDataCloud, reverseGeocodeWithNominatim];
+  for (const provider of providers) {
+    if (signal?.aborted) return null;
+    try {
+      const resolved = await provider(lat, lon, isZh, signal);
+      if (resolved) return resolved;
+    } catch {
+      // Try next reverse geocoding provider
+    }
+  }
+  return null;
 }
 
 function parseFiniteCoordinates(
@@ -162,43 +313,16 @@ async function getRawCoordinates(
 export async function locateCurrentCity(isZh: boolean): Promise<WeatherLocation> {
   const { latitude: lat, longitude: lon } = await getRawCoordinates(isZh);
 
-  let displayName = t(isZh, "当前位置", "Current location");
-  let administrativeArea: string | undefined;
-  let country: string | undefined;
-
-  try {
-    const url = new URL(
-      "https://api.bigdatacloud.net/data/reverse-geocode-client",
-    );
-    url.searchParams.set("latitude", String(lat));
-    url.searchParams.set("longitude", String(lon));
-    url.searchParams.set("localityLanguage", isZh ? "zh-Hans" : "en");
-
-    const res = await fetch(url.toString());
-    if (res.ok) {
-      const data = (await res.json()) as {
-        city?: string;
-        locality?: string;
-        principalSubdivision?: string;
-        countryName?: string;
-      };
-      const resolvedName = formatReverseGeocodedName(data, isZh);
-      if (resolvedName) displayName = resolvedName;
-      administrativeArea = data.principalSubdivision;
-      country = data.countryName;
-    }
-  } catch {
-    // Fall back to generic "Current location" label if reverse geocoding fails
-  }
+  const resolved = await reverseGeocodeCoordinates(lat, lon, isZh);
 
   return {
     id: `${lat.toFixed(4)},${lon.toFixed(4)}`,
-    displayName,
+    displayName: resolved?.displayName ?? t(isZh, "当前位置", "Current location"),
     latitude: lat,
     longitude: lon,
     timeZoneId: "auto",
-    administrativeArea,
-    country,
+    administrativeArea: resolved?.administrativeArea,
+    country: resolved?.country,
     isDeviceLocation: true,
   };
 }
