@@ -7,7 +7,7 @@
     <strong>Tauri v2</strong> ·
     <strong>React 19 + TypeScript</strong> ·
     <strong>Tailwind CSS</strong> ·
-    <strong>v0.1.0</strong>
+    <strong>v0.1.1</strong>
   </p>
   <p>
     <a href="docs/privacy-policy.md">隐私声明</a> ·

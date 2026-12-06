@@ -479,7 +479,7 @@ export function SettingsPage({
                 <span
                   className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${badgeClass}`}
                 >
-                  v0.1.0
+                  v0.1.1
                 </span>
               </div>
               <div className="mt-0.5 text-xs opacity-75">

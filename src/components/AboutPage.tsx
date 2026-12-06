@@ -120,7 +120,7 @@ export function AboutPage({ isZh, isLightText, onBack }: AboutPageProps) {
               )}
             </p>
             <div className="pt-1 text-xs opacity-75">
-              {t(isZh, "版本", "Version")} 0.1.0 ·{" "}
+              {t(isZh, "版本", "Version")} 0.1.1 ·{" "}
               {t(isZh, "发布者", "Publisher")} {t(isZh, "米来吉", "Mirage")}
             </div>
             <div className="pt-1">
